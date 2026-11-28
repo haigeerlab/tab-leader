@@ -10,14 +10,19 @@ export function createLeaseDriver(core: Core): Driver {
   let competing = false
   let acquiring = false
 
-  function leaseState(): LeaseState {
+  /** `exp` is set only for another tab's expired lease (state 'free'), else 0. */
+  function readLease(): { state: LeaseState; exp: number } {
     const read = readJson(core.storage!, leaseKey)
-    if (!read.ok) return 'failed'
+    if (!read.ok) return { state: 'failed', exp: 0 }
     const lease = read.value
-    if (!isRecord(lease) || typeof lease.exp !== 'number') return 'free'
+    if (!isRecord(lease) || typeof lease.exp !== 'number') return { state: 'free', exp: 0 }
     const own = lease.tab === core.tabId && lease.gen === core.gen
-    if (lease.exp <= core.env.now()) return own ? 'stale' : 'free'
-    return own ? 'mine' : 'held'
+    if (lease.exp <= core.env.now()) return own ? { state: 'stale', exp: 0 } : { state: 'free', exp: lease.exp }
+    return { state: own ? 'mine' : 'held', exp: 0 }
+  }
+
+  function leaseState(): LeaseState {
+    return readLease().state
   }
 
   function writeLease(): boolean {
@@ -28,11 +33,18 @@ export function createLeaseDriver(core: Core): Driver {
     })
   }
 
-  function tryAcquire(): void {
+  /**
+   * `due`: when the renewal tick that calls this was meant to run (other triggers pass the current time).
+   * Another tab's lease that expired only after `due` expired while our own timer was overdue: its holder was
+   * probably throttled just like us (every hidden tab wakes at the same moment, in no fixed order), so leave it
+   * for one more tick to renew or confirm; take it at the next tick if it is still there (R10).
+   */
+  function tryAcquire(due = core.env.now()): void {
     if (!competing || acquiring || core.state !== 'waiting') return
-    const current = leaseState()
-    if (current === 'failed') return core.degrade()
-    if (current === 'held') return
+    const current = readLease()
+    if (current.state === 'failed') return core.degrade()
+    if (current.state === 'held') return
+    if (current.exp > due) return
     if (!writeLease()) return core.degrade()
     confirmLater()
   }
@@ -67,12 +79,13 @@ export function createLeaseDriver(core: Core): Driver {
 
   /** Leader: renew after checking ownership. Follower: try to acquire. (R10, R11) */
   function loop(): void {
+    const due = core.env.now() + core.settings.leaseRenewInterval
     core.later(() => {
       if (core.state === 'leader') {
         if (!verify()) return
         if (!writeLease()) return core.degrade()
       } else {
-        tryAcquire()
+        tryAcquire(due)
       }
       loop()
     }, core.settings.leaseRenewInterval)

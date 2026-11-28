@@ -61,6 +61,36 @@ describe('lease: tabs waking together in a random order (separate renderer proce
   }
 })
 
+describe('lease: a lease that expired while the follower was overdue', () => {
+  test('a frozen leader is still replaced when every tab is throttled, about one wake-up later', async () => {
+    const world = createWorld({ locks: false, throttle: true, wakeSeed: 2 })
+    const tabs = [join(world, fast), join(world, fast), join(world, fast)]
+    await world.advance(3 * MIN)
+    const leader = leaders(tabs)[0]!
+    world.freeze(leader.tab)
+    const others = tabs.filter((m) => m !== leader)
+    let waited = 0
+    while (leaders(others).length === 0 && waited < 5 * MIN) {
+      await world.advance(SEC)
+      waited += SEC
+    }
+    expect(leaders(others)).toHaveLength(1)
+    // The first late tick leaves the expired lease to its holder; the next one takes it.
+    expect(waited).toBeGreaterThan(MIN)
+    expect(waited).toBeLessThanOrEqual(3 * MIN)
+  })
+
+  test('a follower whose timer runs on time takes an expired lease at once', async () => {
+    const world = createWorld({ locks: false })
+    const a = join(world, fast)
+    await world.advance(SEC)
+    const b = join(world, fast)
+    world.freeze(a.tab)
+    await world.advance(fast.leaseTtl + fast.leaseRenewInterval + SEC)
+    expect(b.leader.isLeader).toBe(true)
+  })
+})
+
 describe('Web Locks takeover delay', () => {
   test('after stealing the lock the first run waits 1 s; check() and focus meanwhile do nothing', async () => {
     const world = createWorld()
