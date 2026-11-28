@@ -38,6 +38,29 @@ describe('every tab hidden with intensive throttling (timer chains wake once a m
   })
 })
 
+describe('lease: tabs waking together in a random order (separate renderer processes)', () => {
+  // T87: on battery Chrome wakes every hidden tab at the same whole minute, in no fixed order. By then the
+  // lease being confirmed (or renewed) has expired, and a tab that runs before its holder takes it as free.
+  for (const wakeSeed of [1, 4, 5]) {
+    test(`a leader is elected and kept within a minute (seed ${wakeSeed})`, async () => {
+      const world = createWorld({ locks: false, throttle: true, wakeSeed })
+      const tabs = [join(world, fast), join(world, fast), join(world, fast)]
+      let leaderless = 0
+      let longest = 0
+      let most = 0
+      for (let t = 0; t < 10 * MIN; t += SEC) {
+        await world.advance(SEC)
+        const count = leaders(tabs).length
+        most = Math.max(most, count)
+        leaderless = count === 0 ? leaderless + SEC : 0
+        longest = Math.max(longest, leaderless)
+      }
+      expect(most).toBe(1)
+      expect(longest).toBeLessThanOrEqual(MIN)
+    })
+  }
+})
+
 describe('Web Locks takeover delay', () => {
   test('after stealing the lock the first run waits 1 s; check() and focus meanwhile do nothing', async () => {
     const world = createWorld()
