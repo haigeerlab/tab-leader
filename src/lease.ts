@@ -17,7 +17,8 @@ export function createLeaseDriver(core: Core): Driver {
     const lease = read.value
     if (!isRecord(lease) || typeof lease.exp !== 'number') return { state: 'free', exp: 0 }
     const own = lease.tab === core.tabId && lease.gen === core.gen
-    if (lease.exp <= core.env.now()) return own ? { state: 'stale', exp: 0 } : { state: 'free', exp: lease.exp }
+    if (lease.exp <= core.env.now())
+      return own ? { state: 'stale', exp: 0 } : { state: 'free', exp: lease.exp }
     return { state: own ? 'mine' : 'held', exp: 0 }
   }
 
