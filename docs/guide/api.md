@@ -108,10 +108,10 @@ const leader = createTabLeader({ name: 'my-app:socket', ...fastTakeover, onLeade
 
 ### 还没验证过的情况
 
-**所有标签页都在后台**时，用这组参数会频繁换 Leader。下面是在 Chrome 158（macOS）上的实测，过程见[兼容性文档](../compatibility.md) 3.3 节：
+**所有标签页都在后台**时，用这组参数 `locks` 档会频繁换 Leader，`lease` 档可能有一段时间没有 Leader。下面是在 Chrome 158（macOS）上的实测，过程见[兼容性文档](../compatibility.md) 3.3 节：
 
 - **强力节流约 1 分钟内就开始**，不是 5 分钟：页面进入后台 20～60 秒后，计时器大约每分钟才执行一次，续租和存活记录都远晚于 6 秒。
-- **`lease` 档约每 1～2 分钟换一次 Leader，中间可能有几分钟没有 Leader**：租约来不及续就过期，别的标签页会去抢。0.3.0 在这种情况下会一直选不出 Leader（实测约 7.5 分钟），`createTabInterval` 也不再运行；修复后确认或续期晚于租约过期、但租约仍是自己的，就续写并当选／保持。9 分钟的实测里，接通电源时最长 60～96 秒没有 Leader；电池供电时更长，Chrome 节能模式关、开各一轮，最长分别 240 秒、180 秒，没有 Leader 期间 `createTabInterval` 不运行。
+- **`lease` 档最长约 1 分钟没有 Leader**：租约来不及续就过期。0.3.0 在这种情况下会一直选不出 Leader（实测约 7.5 分钟），`createTabInterval` 也不再运行；第一次修复后确认或续期晚于租约过期、但租约仍是自己的，就续写并当选／保持，但电池供电时仍有 180～240 秒没有 Leader：所有标签页每分钟同一刻醒、先后不定，先醒的标签页把别人刚写、还没来得及续期或确认的租约当作已过期覆盖掉。第二次修复后，定时参选被节流推迟时，别人在本次定时本该运行之后才过期的租约先不覆盖，下一次定时仍未续期再覆盖。电池供电下三轮实测（Chrome 节能模式关、开，macOS 低电量模式开，每种条件只跑一轮、波动大），两轮 9 分钟内一直是同一个 Leader，低电量模式那轮刚进入强力节流时最长 60 秒没有 Leader；没有 Leader 期间 `createTabInterval` 不运行。**代价**：Leader 真被冻结或崩溃、而所有标签页都在后台时，接管比以前晚约 1 分钟（多等一次唤醒）；有标签页在前台、计时器准时运行时不受影响。
 - **`locks` 档约每分钟换一次 Leader**：锁始终有人持有，没有无 Leader 的空档；但每分钟 2～3 个标签页同时判定停摆、先后抢锁，几毫秒内 `onLeader` 被调好几次。
 - 两档的 `createTabInterval` 都仍然满足「每 `interval` 毫秒最多运行一次」。0.3.0 的 `locks` 档在这种情况下实测出现过两个标签页在同一个 `interval` 内各运行一次，已修复：抢锁接手的新 Leader 先等 1 秒再检查（见下文 `createTabInterval`）。
 
@@ -121,7 +121,7 @@ const leader = createTabLeader({ name: 'my-app:socket', ...fastTakeover, onLeade
 
 - 默认时长参数下所有标签页都在后台。
 - 只有部分标签页在后台、至少一个在前台时，后台 Leader 是否会被误判停摆。
-- Chrome 以外的浏览器；修复后的行为在 Chrome 上接通电源、电池供电（Chrome 节能模式关、开）时都实测过，macOS 低电量模式开时未测。
+- Chrome 以外的浏览器；修复后的行为在 Chrome 上接通电源、电池供电（Chrome 节能模式关、开，macOS 低电量模式开）时都实测过。
 - iOS Safari 暂停后台标签页时，预计与上面类似。
 
 每次换 Leader 都会调 `onFollower`／`onLeader`，业务要能承受。前台标签页在变为可见时调用 [`requestLeadership()`](#主动抢主-requestleadership)，可以把 Leader 稳定在用户正在看的标签页上。
