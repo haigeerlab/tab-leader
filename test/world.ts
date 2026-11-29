@@ -12,6 +12,9 @@
  *   (nesting level 5 or more) only on whole minutes, so a timer chain wakes once a minute.
  * - `storageLag` models localStorage across renderer processes: another tab's write becomes visible
  *   to a tab's reads only after that many milliseconds; a tab always sees its own writes at once.
+ * - `wakeSeed` models tabs in separate renderer processes waking at the same moment: when several tabs
+ *   have timers due at the same time, which tab runs first is picked by a seeded random order instead of
+ *   timer creation order. A tab's own timers still run in creation order.
  */
 import type { TabLeaderEnv, TabLeaderLockManager } from '../src/types'
 
@@ -67,6 +70,8 @@ export interface WorldOptions {
   throttle?: boolean
   /** Milliseconds before another tab's localStorage write is visible (see the header). Default 0. */
   storageLag?: number
+  /** Seed for a random order between tabs whose timers are due at the same time (see the header). */
+  wakeSeed?: number
 }
 
 /** Let queued promise callbacks run (real macrotask; independent of the fake clock). */
@@ -80,7 +85,16 @@ export function createWorld(options: WorldOptions = {}) {
     document = true,
     throttle = false,
     storageLag = 0,
+    wakeSeed,
   } = options
+  // Deterministic PRNG (mulberry32) so a failing seed can be replayed.
+  let seed = wakeSeed ?? 0
+  const random = (): number => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
   let now = 1_000_000_000_000
   let seq = 0
   /** Nesting level of the timer task running right now; 0 outside timer tasks. */
@@ -272,6 +286,16 @@ export function createWorld(options: WorldOptions = {}) {
           if (!next || timer.at < next.timer.at) next = { id, timer }
         }
         if (!next) break
+        if (wakeSeed !== undefined) {
+          // Each tab's earliest timer due at the same moment; pick the tab at random.
+          const first = new Map<Tab, { id: number; timer: Timer }>()
+          for (const [id, timer] of timers) {
+            if (frozen.has(timer.owner) || timer.owner.closed || timer.at !== next.timer.at) continue
+            if (!first.has(timer.owner)) first.set(timer.owner, { id, timer })
+          }
+          const due = [...first.values()]
+          next = due[Math.floor(random() * due.length)]!
+        }
         timers.delete(next.id)
         now = Math.max(now, next.timer.at)
         // Like a browser: an exception in a task is reported, later tasks still run.

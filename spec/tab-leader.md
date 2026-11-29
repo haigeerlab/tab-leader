@@ -178,8 +178,8 @@ export interface TabLeaderEnv {
 
 ### 3.3 租约档
 
-- **R9** 租约存在 `${name}:lease` = `{ tab, gen, exp }`；`tab` 和 `gen` 都是自己的、且 `exp > now` 才算持有。`tab` 和 `gen` 都是自己的、但 `exp <= now`（没人覆盖，只是自己没来得及续期，例如后台节流推迟了计时器）不算持有，也不算别人的：按 R10、R11 由自己续写；`tab` 或 `gen` 不是自己的且已过期，算没有租约。
-- **R10** 抢租约：租约没有或已过期时写入自己的租约，等 `leaseConfirmDelay` 后读回，仍是自己的才成为 Leader（两个标签页同时写，以最后写入的为准）；读回时租约已过期、但 `tab` 和 `gen` 仍是自己的（读回被节流推迟到 `exp` 之后），说明没人覆盖：先续写，再成为 Leader，不放弃。触发时机：参选时、每 `leaseRenewInterval`、收到 `${name}:lease` 的 `storage` 事件时。
+- **R9** 租约存在 `${name}:lease` = `{ tab, gen, exp }`；`tab` 和 `gen` 都是自己的、且 `exp > now` 才算持有。`tab` 和 `gen` 都是自己的、但 `exp <= now`（没人覆盖，只是自己没来得及续期，例如后台节流推迟了计时器）不算持有，也不算别人的：按 R10、R11 由自己续写；`tab` 或 `gen` 不是自己的且已过期，算没有租约（R10 的例外：按 `leaseRenewInterval` 定时参选时，若这份租约是在本次定时本该运行之后才过期的，先不当作没有租约）。
+- **R10** 抢租约：租约没有或已过期时写入自己的租约，等 `leaseConfirmDelay` 后读回，仍是自己的才成为 Leader（两个标签页同时写，以最后写入的为准）；读回时租约已过期、但 `tab` 和 `gen` 仍是自己的（读回被节流推迟到 `exp` 之后），说明没人覆盖：先续写，再成为 Leader，不放弃。触发时机：参选时、每 `leaseRenewInterval`、收到 `${name}:lease` 的 `storage` 事件时。例外：每 `leaseRenewInterval` 的定时参选被推迟（后台节流），而别人的租约是在本次定时本该运行之后才过期的，说明持有者可能同样被推迟、还没来得及续期或读回确认，这一次不写入；下一次定时参选时它仍未续期再写入。代价：持有者真被冻结或崩溃、而所有标签页都在强力节流下时，接管要多等一次唤醒（约 1 分钟）。计时器准时运行（前台）时不受影响。
 - **R11** 续期：Leader 每 `leaseRenewInterval` 先核对再续写；核对发现租约已不是自己的就失去 Leader；核对时租约已过期、但 `tab` 和 `gen` 仍是自己的，就立即续写、不让出（I1 第 1 步、切回前台和 `storage` 事件触发的核对同样处理）；读写抛错就**降级为 solo**（先 `onFollower`，再以 solo 身份 `onLeader`）。Leader 收到租约的 `storage` 事件且发现不是自己的，也立即失去 Leader。
 - 这一档只能**尽力保证**：localStorage 没有原子的「读、判断、写」，后台计时器也不保证按时运行，两个 Leader 同时存在的窗口能缩得很短，但不能完全排除。文档必须写明（§3.8）。
 
@@ -491,3 +491,4 @@ export function createTabLeader(options: TabLeaderOptions): TabLeader {
 | 2026-11-19 | 新增 I7（`createTabInterval` 的可选参数 `canRun`，执行前跳过、固定 1 秒重试）：§2.2 加字段，§3.6 新增 I7 并在 I1 第 1 步引用，§9.1 加场景与变异条目；详见模块 Spec [interval-can-run](interval-can-run.md)。来源：仓库所有者 2026-11-19 批准接口方向，模块 Spec 与 Plan 已批准 |
 | 2026-11-25 | 新增 R17（`createTabLeader` 的公开方法 `requestLeadership()`，主动抢主）：§2.1 加方法，§3.4 新增 R17，§3.8 加已知限制，§9.1「通用」加场景、变异清单加条目，§9.2 加场景；详见模块 Spec [request-leadership](request-leadership.md)。来源：仓库所有者 2026-11-24 批准接口方向，模块 Spec（C26）与 Plan（C29）已批准。本文此前因 I7 处于「批准后已修订」待复审，本次改动随 request-leadership 最终验收一并复审 |
 | 2026-11-27 | 措辞对齐 T51 合入后的实现（T63）：T51 修复了强力后台节流下 locks 档间隔任务重复运行、lease 档选不出 Leader 的问题，Spec 措辞随之对齐，行为设计不变。R9 补「已过期但 `tab`、`gen` 仍是自己的」；R10、R17 第 3 步读回确认时遇到这种情况续写并当选、不放弃；R11 Leader 核对遇到这种情况续写、不让出；I3 补例外：Web Locks 档抢锁当选后 `createTabInterval` 先等 1 秒再 tick，期间 `check()`、切回前台不运行，`createTabLeader` 不受影响 |
+| 2026-11-28 | 缺陷修复（T87，用户批准扩项 C89）：电池供电、所有标签页在后台时，强力节流让所有标签页每分钟同一刻醒、先后不定，正在确认或续期的租约此时已过期，先醒的标签页按 R9、R10 直接覆盖，导致几分钟选不出 Leader。R9 加例外、R10 加例外与代价：定时参选被推迟时，别人在本次定时本该运行之后才过期的租约先不写入，下一次定时参选仍未续期再写入；持有者真冻结或崩溃且全员强力节流时接管晚约 1 分钟。前台行为不变 |
