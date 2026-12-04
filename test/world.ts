@@ -50,6 +50,7 @@ interface LockEntry {
   resolve: (value: unknown) => void
   reject: (reason: unknown) => void
   stolen: boolean
+  cleanupAbort?: () => void
 }
 
 export interface WorldOptions {
@@ -155,6 +156,7 @@ export function createWorld(options: WorldOptions = {}) {
     const queue = lockQueue(name)
     if (queue.held || queue.waiting.length === 0) return
     const entry = queue.waiting.shift()!
+    entry.cleanupAbort?.()
     queue.held = entry
     // The callback runs in the holder's own task queue: a frozen tab holds the lock without running it.
     void Promise.resolve().then(() =>
@@ -190,6 +192,26 @@ export function createWorld(options: WorldOptions = {}) {
         return new Promise((resolve, reject) => {
           const queue = lockQueue(name)
           const entry: LockEntry = { owner, callback, resolve, reject, stolen: false }
+          if (opts.signal) {
+            const signal = opts.signal
+            const abort = () => {
+              const index = queue.waiting.indexOf(entry)
+              if (index < 0) return
+              queue.waiting.splice(index, 1)
+              const error = new Error('Pending lock request aborted')
+              error.name = 'AbortError'
+              reject(error)
+              pump(name)
+            }
+            entry.cleanupAbort = () => signal.removeEventListener('abort', abort)
+            if (signal.aborted) {
+              const error = new Error('Pending lock request aborted')
+              error.name = 'AbortError'
+              reject(error)
+              return
+            }
+            signal.addEventListener('abort', abort, { once: true })
+          }
           if (opts && opts.steal) {
             const old = queue.held
             if (old) {

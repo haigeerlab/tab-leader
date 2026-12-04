@@ -16,39 +16,52 @@ function asAlive(value: unknown): Alive | null {
 export function createLocksDriver(core: Core): Driver {
   const aliveKey = core.name + ':alive'
   let release: (() => void) | null = null
+  let pending: AbortController | null = null
   /** Time of this tab's last alive write in the current term; null before the first write. */
   let lastWrite: number | null = null
 
-  function request(steal: boolean): void {
+  function request(steal: boolean, trySignal = true, startWatch = true): void {
     const myGen = core.gen
-    /** Whether the browser ever ran our callback, i.e. granted the lock. */
     let granted = false
-    core
-      .locks!.request(core.name, steal ? { steal: true } : {}, () => {
-        granted = true
-        // Paused, destroyed or switched to stealing while queued: let the lock go at once (R4).
-        if (myGen !== core.gen || core.state !== 'waiting') return undefined
-        return new Promise<void>((resolve) => {
-          release = resolve
-          lastWrite = null
-          core.becomeLeader(steal)
-          if (core.state === 'leader' && myGen === core.gen) {
-            beat()
-          }
-        })
-      })
-      .then(
-        () => {},
-        () => {
-          if (myGen !== core.gen) return
-          // Rejected before ever being granted: Web Locks is unusable here (e.g. site data blocked).
-          // Retrying would reject again at once and spin in microtasks, so fall through instead (R8a).
-          if (!granted) core.degrade()
-          // Stolen (AbortError, R7) or dropped by the browser (R8): lose and compete again.
-          else core.lose()
-        },
-      )
-    if (!steal) watch()
+    let controller: AbortController | null = null
+    if (!steal && trySignal && core.cancelPendingLock && typeof AbortController !== 'undefined') {
+      try {
+        controller = new AbortController()
+      } catch {
+        controller = null
+      }
+    }
+    if (controller) pending = controller
+    const fail = (): void => {
+      if (pending === controller) pending = null
+      if (myGen !== core.gen) return
+      if (!granted && controller) {
+        request(false, false, false)
+      } else if (!granted) core.degrade()
+      else core.lose()
+    }
+    try {
+      core
+        .locks!.request(
+          core.name,
+          steal ? { steal: true } : controller ? { signal: controller.signal } : {},
+          () => {
+            if (pending === controller) pending = null
+            granted = true
+            if (myGen !== core.gen || core.state !== 'waiting') return undefined
+            return new Promise<void>((resolve) => {
+              release = resolve
+              lastWrite = null
+              core.becomeLeader(steal)
+              if (core.state === 'leader' && myGen === core.gen) beat()
+            })
+          },
+        )
+        .then(() => {}, fail)
+    } catch {
+      fail()
+    }
+    if (!steal && startWatch && myGen === core.gen) watch()
   }
 
   /** Leader: write the alive record (R5), first checking it was not taken over. */
@@ -97,12 +110,20 @@ export function createLocksDriver(core: Core): Driver {
   function steal(): void {
     // A new generation invalidates the queued normal request; when it is granted it returns at once.
     core.newGeneration()
+    if (pending) {
+      pending.abort()
+      pending = null
+    }
     request(true)
   }
 
   return {
     join: () => request(false),
     leave() {
+      if (pending) {
+        pending.abort()
+        pending = null
+      }
       if (release) {
         release()
         release = null

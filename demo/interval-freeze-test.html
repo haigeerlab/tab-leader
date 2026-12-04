@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Interval lifecycle test</title>
+  </head>
+  <body>
+    <p>Interval lifecycle test fixture</p>
+    <script type="module">
+      import { createTabInterval } from '../dist/index.js'
+      const params = new URLSearchParams(location.search)
+      window.runs = []
+      window.task = createTabInterval({
+        name: params.get('name'),
+        interval: 180000,
+        releaseOnFreeze: params.get('enabled') === 'true',
+        run: () => window.runs.push(Date.now()),
+      })
+      window.task.start()
+      window.ready = true
+    </script>
+  </body>
+</html>

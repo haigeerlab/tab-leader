@@ -2,6 +2,12 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。0.x 期间次版本号可能包含破坏性变更，会在对应版本下单独标出，见[发布策略](docs/release.md)。
 
+## [0.4.0] - 待发布
+
+### 新增
+
+- `createTabInterval` 可选 `releaseOnFreeze`：Web Locks 档收到原生冻结事件时暂停并让出原锁，恢复后重新排队；默认关闭。事件未派发或队列无法取消时不保证固定接管时间；共享记录不是服务端成功回执，严格去重仍需服务端配合。
+
 ## [0.3.1] - 2026-12-01
 
 ### 修正

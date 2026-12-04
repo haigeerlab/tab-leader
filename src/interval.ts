@@ -29,6 +29,7 @@ export function createTabInterval(options: TabIntervalOptions): TabInterval {
   let settling = false
 
   const core = createCore(options, {
+    releaseOnFreeze: options.releaseOnFreeze === true,
     onLeader() {
       term++
       if (!core.tookOver) return tick()

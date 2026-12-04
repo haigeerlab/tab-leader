@@ -38,6 +38,7 @@ export interface Core {
   readonly settings: Settings
   readonly storage: Store | null
   readonly locks: TabLeaderLockManager | null
+  readonly cancelPendingLock: boolean
   readonly gen: number
   readonly state: State
   /** generation-guarded setTimeout: the callback is dropped if the generation changed meanwhile. */
@@ -57,6 +58,7 @@ export interface Hooks {
   onFollower?: () => void
   /** Called after the core handled a foreground event. */
   onActive?: () => void
+  releaseOnFreeze?: boolean
 }
 
 export interface CoreHandle {
@@ -111,6 +113,7 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
   let state: State = 'idle'
   let mode: TabLeaderMode = 'none'
   let gen = 0
+  let frozenSuspend = false
   let notifiedLeader = false
   let tookOver = false
   let storage: Store | null = null
@@ -119,7 +122,11 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
   let driver: Driver | null = null
   let timers: unknown[] = []
   type Listener = (event: unknown) => void
-  const listeners: Array<{ target: 'window' | 'document'; type: string; fn: Listener }> = []
+  const listeners: Array<{
+    target: 'window' | 'document'
+    type: string
+    fn: Listener
+  }> = []
 
   function clearTimers(): void {
     const e = env!
@@ -160,6 +167,7 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
       return tabId
     },
     settings,
+    cancelPendingLock: hooks.releaseOnFreeze === true,
     get storage() {
       return storage
     },
@@ -255,9 +263,26 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
       driver = soloDriver(core)
     }
 
-    listen('window', 'pagehide', suspend)
+    listen('window', 'pagehide', () => {
+      frozenSuspend = false
+      suspend()
+    })
+    if (hooks.releaseOnFreeze) {
+      listen('document', 'freeze', () => {
+        if (mode !== 'locks' || (state !== 'waiting' && state !== 'leader')) return
+        frozenSuspend = true
+        suspend()
+      })
+      listen('document', 'resume', () => {
+        if (!frozenSuspend || state !== 'suspended') return
+        frozenSuspend = false
+        join()
+        onActive()
+      })
+    }
     listen('window', 'pageshow', (event) => {
       if ((event as { persisted?: boolean } | undefined)?.persisted && state === 'suspended') {
+        frozenSuspend = false
         join()
         onActive()
       }

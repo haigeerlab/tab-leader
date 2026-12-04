@@ -99,6 +99,8 @@ export function createTabLeader(options: TabLeaderOptions): TabLeader
 ```ts
 export interface TabIntervalOptions
   extends Omit<TabLeaderOptions, 'onLeader' | 'onFollower'> {
+  /** 可选：Web Locks 档收到原生 freeze 时暂停并让锁；默认 false */
+  releaseOnFreeze?: boolean
   /** 两次运行之间的最小间隔（毫秒），跨标签页、跨刷新生效 */
   interval: number
   /** 要做的事；返回值被忽略，同步抛错和 Promise 拒绝都被吞掉，不重试 */
@@ -235,6 +237,8 @@ export interface TabLeaderEnv {
 - **I2** **间隔严格**：差 1 毫秒也不运行，没有容差；计时器提前触发只会重新安排。
 - **I3** tick 的触发时机：成为 Leader、计时器到期、切回前台（visibilitychange 变为 visible、focus、pageshow persisted）、`check()`。tick 是同步的，几个事件同时触发也只运行一次。
   - 例外：Web Locks 档以抢锁（`{ steal: true }`，R6 停摆接管或 R17 主动抢主）当选时，不在成为 Leader 时立即 tick，而是等 1 秒再 tick；这 1 秒内 `check()`、切回前台都不运行 tick（I7 的 `canRun()` 也不调用），期间失去 Leader、暂停或销毁则这次等待作废。原因是原 Leader 可能同时还在运行，它写的 `${name}:last` 要几毫秒才到达本页。普通排队当选、租约档、solo 档不等待；这条只作用于 `createTabInterval`，`createTabLeader` 的 `onLeader` 照常立即调用。
+- **I8** `releaseOnFreeze` 默认关闭；开启且当前使用 Web Locks 时，收到本页原生 `freeze` 就暂停、取消可取消的等待请求并释放已持锁；收到 `resume` 时按生命周期状态重新排队。`pagehide`／bfcache 以 R13 为准。`lease`、`solo` 和未收到事件保持原行为；signal 不可用或被拒绝时回退无 signal 的排队，不能保证冻结的队首及时退出。此项不改变共享记录格式，普通交接不适用偷锁的 1 秒稳定等待。详见 [冻结让锁模块](interval-freeze-release.md)。
+
 - **I4** `run()` 同步抛错和返回的 Promise 拒绝都被吞掉，不重试，不影响下一个周期。
 - **I5** 「上次运行」记录：localStorage 可用就放在 localStorage；不可用，或运行中读写抛错、内容损坏时，退回本页内存里的记录，不会因为读不到而提前运行。
 - **I6** solo 档（没有存储）每个标签页各自按 `interval` 运行，这是唯一不满足「全浏览器只跑一次」的情况。
@@ -492,3 +496,4 @@ export function createTabLeader(options: TabLeaderOptions): TabLeader {
 | 2026-11-25 | 新增 R17（`createTabLeader` 的公开方法 `requestLeadership()`，主动抢主）：§2.1 加方法，§3.4 新增 R17，§3.8 加已知限制，§9.1「通用」加场景、变异清单加条目，§9.2 加场景；详见模块 Spec [request-leadership](request-leadership.md)。来源：仓库所有者 2026-11-24 批准接口方向，模块 Spec（C26）与 Plan（C29）已批准。本文此前因 I7 处于「批准后已修订」待复审，本次改动随 request-leadership 最终验收一并复审 |
 | 2026-11-27 | 措辞对齐 T51 合入后的实现（T63）：T51 修复了强力后台节流下 locks 档间隔任务重复运行、lease 档选不出 Leader 的问题，Spec 措辞随之对齐，行为设计不变。R9 补「已过期但 `tab`、`gen` 仍是自己的」；R10、R17 第 3 步读回确认时遇到这种情况续写并当选、不放弃；R11 Leader 核对遇到这种情况续写、不让出；I3 补例外：Web Locks 档抢锁当选后 `createTabInterval` 先等 1 秒再 tick，期间 `check()`、切回前台不运行，`createTabLeader` 不受影响 |
 | 2026-11-28 | 缺陷修复（T87，用户批准扩项 C89）：电池供电、所有标签页在后台时，强力节流让所有标签页每分钟同一刻醒、先后不定，正在确认或续期的租约此时已过期，先醒的标签页按 R9、R10 直接覆盖，导致几分钟选不出 Leader。R9 加例外、R10 加例外与代价：定时参选被推迟时，别人在本次定时本该运行之后才过期的租约先不写入，下一次定时参选仍未续期再写入；持有者真冻结或崩溃且全员强力节流时接管晚约 1 分钟。前台行为不变 |
+| 2026-12-05 | 新增可选定时任务原生冻结让锁能力，默认关闭，细则见 interval-freeze-release 模块；按本模块验收复审。 |

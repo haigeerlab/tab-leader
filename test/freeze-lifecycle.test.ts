@@ -1,0 +1,117 @@
+import { describe, expect, test, vi } from 'vitest'
+import { createLog, openTask } from './interval-helpers'
+import { createWorld } from './world'
+
+describe('interval freeze opt-in', () => {
+  test('native freeze releases leader and a waiting page takes over without steal', async () => {
+    const world = createWorld()
+    const log = createLog()
+    const a = openTask(world, log, { releaseOnFreeze: true })
+    const b = openTask(world, log, { releaseOnFreeze: true })
+    await world.advance(1)
+    expect(a.task.isLeader).toBe(true)
+    a.tab.document.dispatch('freeze')
+    world.freeze(a.tab)
+    await world.advance(20)
+    expect(a.task.isLeader).toBe(false)
+    expect(b.task.isLeader).toBe(true)
+    expect(log.times()).toHaveLength(1)
+    world.unfreeze(a.tab)
+    a.tab.document.dispatch('resume')
+    await world.advance(20)
+    expect(b.task.isLeader).toBe(true)
+    expect(a.task.isLeader).toBe(false)
+    expect(log.times()).toHaveLength(1)
+  })
+  test('hidden or freeze event without opt-in does not release healthy holder', async () => {
+    const world = createWorld()
+    const a = openTask(world, createLog())
+    await world.advance(1)
+    a.tab.document.visibilityState = 'hidden'
+    a.tab.document.dispatch('visibilitychange')
+    a.tab.document.dispatch('freeze')
+    await world.advance(20)
+    expect(a.task.isLeader).toBe(true)
+  })
+  test('freeze then bfcache must wait for pageshow, not resume', async () => {
+    const world = createWorld()
+    const a = openTask(world, createLog(), { releaseOnFreeze: true })
+    const b = openTask(world, createLog(), { releaseOnFreeze: true })
+    await world.advance(1)
+    a.tab.document.dispatch('freeze')
+    world.hide(a.tab)
+    await world.advance(20)
+    expect(b.task.isLeader).toBe(true)
+    a.tab.document.dispatch('resume')
+    await world.advance(20)
+    world.closeTab(b.tab)
+    await world.advance(20)
+    expect(a.task.isLeader).toBe(false)
+    world.show(a.tab)
+    await world.advance(20)
+    expect(a.task.isLeader).toBe(true)
+  })
+})
+
+test('a frozen waiting page must not block an active page after the holder freezes', async () => {
+  const world = createWorld()
+  const log = createLog()
+  const a = openTask(world, log, { releaseOnFreeze: true })
+  const b = openTask(world, log, { releaseOnFreeze: true })
+  const c = openTask(world, log, { releaseOnFreeze: true })
+  await world.advance(10)
+  expect(a.task.isLeader).toBe(true)
+  b.tab.document.dispatch('freeze')
+  world.freeze(b.tab)
+  a.tab.document.dispatch('freeze')
+  world.freeze(a.tab)
+  await world.advance(100)
+  expect(c.task.isLeader).toBe(true)
+  expect(log.times()).toHaveLength(1)
+})
+
+test('without abort support a frozen queue head may block active followers', async () => {
+  vi.stubGlobal('AbortController', undefined)
+  try {
+    const world = createWorld()
+    const log = createLog()
+    const a = openTask(world, log, { releaseOnFreeze: true })
+    const b = openTask(world, log, { releaseOnFreeze: true })
+    const c = openTask(world, log, { releaseOnFreeze: true })
+    await world.advance(10)
+    b.tab.document.dispatch('freeze')
+    world.freeze(b.tab)
+    a.tab.document.dispatch('freeze')
+    world.freeze(a.tab)
+    await world.advance(100)
+    expect(c.task.isLeader).toBe(false)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('destroyed interval cannot rejoin on resume', async () => {
+  const world = createWorld()
+  const a = openTask(world, createLog(), { releaseOnFreeze: true })
+  const b = openTask(world, createLog(), { releaseOnFreeze: true })
+  await world.advance(1)
+  a.tab.document.dispatch('freeze')
+  a.task.destroy()
+  a.tab.document.dispatch('resume')
+  await world.advance(50)
+  expect(a.task.isLeader).toBe(false)
+  expect(b.task.isLeader).toBe(true)
+})
+
+for (const strategy of ['lease', 'solo'] as const) {
+  test(`${strategy} does not release on freeze opt-in`, async () => {
+    const world = createWorld()
+    const a = openTask(world, createLog(), { strategy, releaseOnFreeze: true })
+    await world.advance(200)
+    expect(a.task.mode).toBe(strategy)
+    expect(a.task.isLeader).toBe(true)
+    a.tab.document.dispatch('freeze')
+    await world.advance(20)
+    expect(a.task.isLeader).toBe(true)
+  })
+}
