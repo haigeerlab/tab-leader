@@ -48,6 +48,25 @@ describe('freeze opt-in compatibility', () => {
       expect(task.task.isLeader).toBe(true)
     })
   }
+  test('permission rejection retries once without signal and then degrades', async () => {
+    const world = createWorld()
+    const tab = world.openTab()
+    const attempts: boolean[] = []
+    tab.env.navigator = {
+      locks: {
+        request(_name, options, _callback) {
+          attempts.push(!!options.signal)
+          return Promise.reject(new Error('permission denied'))
+        },
+      },
+    }
+    const task = openTask(world, createLog(), { releaseOnFreeze: true }, tab)
+    await flush()
+    await world.advance(200)
+    await flush()
+    expect(attempts).toEqual([true, false])
+    expect(task.task.mode).toBe('lease')
+  })
   test('missing AbortController falls back to original requests', async () => {
     vi.stubGlobal('AbortController', undefined)
     try {

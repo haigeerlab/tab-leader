@@ -51,6 +51,23 @@ describe('interval freeze opt-in', () => {
     await world.advance(20)
     expect(a.task.isLeader).toBe(true)
   })
+  test('freeze and resume before bfcache still suspends until pageshow', async () => {
+    const world = createWorld()
+    const a = openTask(world, createLog(), { releaseOnFreeze: true })
+    const b = openTask(world, createLog(), { releaseOnFreeze: true })
+    await world.advance(1)
+    a.tab.document.dispatch('freeze')
+    a.tab.document.dispatch('resume')
+    world.hide(a.tab)
+    await world.advance(30)
+    expect(b.task.isLeader).toBe(true)
+    world.closeTab(b.tab)
+    await world.advance(30)
+    expect(a.task.isLeader).toBe(false)
+    world.show(a.tab)
+    await world.advance(30)
+    expect(a.task.isLeader).toBe(true)
+  })
 })
 
 test('a frozen waiting page must not block an active page after the holder freezes', async () => {
