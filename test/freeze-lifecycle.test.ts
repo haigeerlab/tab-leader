@@ -120,6 +120,38 @@ test('destroyed interval cannot rejoin on resume', async () => {
   expect(b.task.isLeader).toBe(true)
 })
 
+test('an in-flight failed run is an attempt, not an immediate retry on handoff', async () => {
+  const world = createWorld()
+  let firstCalls = 0
+  let secondCalls = 0
+  let failFirst!: (reason: Error) => void
+  const a = openTask(world, createLog(), {
+    releaseOnFreeze: true,
+    run: () => {
+      firstCalls++
+      return new Promise((_resolve, reject) => {
+        failFirst = reject
+      })
+    },
+  })
+  const b = openTask(world, createLog(), {
+    releaseOnFreeze: true,
+    run: () => {
+      secondCalls++
+    },
+  })
+  await world.advance(10)
+  expect(firstCalls).toBe(1)
+  a.tab.document.dispatch('freeze')
+  world.freeze(a.tab)
+  failFirst(new Error('network failed'))
+  await world.advance(1000)
+  expect(b.task.isLeader).toBe(true)
+  expect(secondCalls).toBe(0)
+  await world.advance(180000)
+  expect(secondCalls).toBe(1)
+})
+
 for (const strategy of ['lease', 'solo'] as const) {
   test(`${strategy} does not release on freeze opt-in`, async () => {
     const world = createWorld()
