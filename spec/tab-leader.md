@@ -1,6 +1,6 @@
 # Spec：tab-leader
 
-<!-- spec-guard: review approved 7eb548dcb12c -->
+<!-- spec-guard: review approved dee6447c6dfc -->
 
 > 状态：**已批准（仓库所有者，2026-11-13）**　｜　日期：2026-11-13　｜　版本目标：`0.1.0`
 > 相关文档：选型调研 [docs/research/selection.md](../docs/research/selection.md)、架构 [docs/architecture/overview.md](../docs/architecture/overview.md)、兼容性 [docs/compatibility.md](../docs/compatibility.md)、发布策略 [docs/release.md](../docs/release.md)。
@@ -96,7 +96,7 @@ export function createTabLeader(options: TabLeaderOptions): TabLeader
 
 ### 2.2 上层：`createTabInterval`
 
-> 0.4.0 待审修订：下列历史接口定义中的冻结让锁描述由本节及 I8 的版本说明限定；新增预约接口和记录见[受控预约规格草案](interval-atomic-reservation.md)。原审批不代表已批准本修订。
+> 0.4.0 接口行为以 I8 的版本说明及[七项批准记录](../tasks/interval-freeze-release/contract-signoff-review.md)为准。下列历史签名中有关冻结主动让锁的描述保留作基线。
 
 ```ts
 export interface TabIntervalOptions
@@ -241,7 +241,7 @@ export interface TabLeaderEnv {
   - 例外：Web Locks 档以抢锁（`{ steal: true }`，R6 停摆接管或 R17 主动抢主）当选时，不在成为 Leader 时立即 tick，而是等 1 秒再 tick；这 1 秒内 `check()`、切回前台都不运行 tick（I7 的 `canRun()` 也不调用），期间失去 Leader、暂停或销毁则这次等待作废。原因是原 Leader 可能同时还在运行，它写的 `${name}:last` 要几毫秒才到达本页。普通排队当选、租约档、solo 档不等待；这条只作用于 `createTabInterval`，`createTabLeader` 的 `onLeader` 照常立即调用。
 - **I8** `releaseOnFreeze` 默认关闭；开启且当前使用 Web Locks 时，收到本页原生 `freeze` 就暂停、取消可取消的等待请求并释放已持锁；收到 `resume` 时按生命周期状态重新排队。`pagehide`／bfcache 以 R13 为准。`lease`、`solo` 和未收到事件保持原行为；signal 不可用或被拒绝时回退无 signal 的排队，不能保证冻结的队首及时退出。此项不改变共享记录格式，普通交接不适用偷锁的 1 秒稳定等待。详见 [冻结让锁模块](interval-freeze-release.md)。
 
-  **0.4.0 待审版本说明**：不因持锁页冻结主动让锁；启用 `atomicReservation` 或 `releaseOnFreeze` 时，未获锁的冻结等待页尝试撤队并在恢复后重新排队。普通关页与 R6 停摆接管不因此关闭；预约数据与适用限制见[受控预约规格草案](interval-atomic-reservation.md)。
+  **0.4.0 版本说明**：持锁页冻结时不主动释放锁；启用 `atomicReservation` 或 `releaseOnFreeze` 时，未获锁的冻结等待页尝试撤队并在恢复后重新排队。普通关页与 R6 停摆接管继续按原规则执行。预约数据与适用限制见[七项批准记录](../tasks/interval-freeze-release/contract-signoff-review.md)。
 
 - **I4** `run()` 同步抛错和返回的 Promise 拒绝都被吞掉，不重试，不影响下一个周期。
 - **I5** 「上次运行」记录：localStorage 可用就放在 localStorage；不可用，或运行中读写抛错、内容损坏时，退回本页内存里的记录，不会因为读不到而提前运行。
@@ -444,7 +444,7 @@ export function createTabLeader(options: TabLeaderOptions): TabLeader {
 本模块完成时必须全部满足（对应[发布策略](../docs/release.md#验证阶段)的 V1～V3；模块完成即可交出 tgz 包给首个接入方联调，**不等于可以发布**）：
 
 - **AC1** `pnpm test` 全部通过；§9.1 的场景都有对应用例；变异清单逐条验证，每条都有用例失败；覆盖率达标。
-  0.4.0 待审的版本验收口径：继续执行全量测试并登记所有实际结果。将[原六项冻结快接棒断言](../tasks/interval-freeze-release/conservative-freeze-review.md#原六项逐条核对)逐条保留为历史失败；本版其余测试应全部通过，且不得新增失败。本版的普通关页接棒、等待页撤队和预约边界按各自用例验收。覆盖率、变异及 V2～V5 原有适用门槛仍须完成，正式 V5 手动项本轮不延期。本段在签审前不替换现行 AC1。
+  0.4.0 版本验收口径：继续执行全量测试并登记所有实际结果。将[原六项冻结快接棒断言](../tasks/interval-freeze-release/conservative-freeze-review.md#原六项逐条核对)逐条保留为历史失败。本版其余测试必须全部通过，不得新增失败。本版的普通关页接棒、等待页撤队和预约边界按各自用例验收。覆盖率、变异及 V2～V5 原有适用门槛仍须完成，正式 V5 手动项本轮不延期。
 - **AC2** `pnpm test:browser` 在 Chromium、Firefox、WebKit 上全部通过（§9.2 中标「仅 Chromium」「尽力」的按说明处理）。
 - **AC3** `pnpm lint`、`pnpm typecheck`、`pnpm build` 通过；`dist/` 有 ESM（`.js`）、CJS（`.cjs`）、类型声明（`.d.ts`／`.d.cts`），全部能用 acorn 以 ES2017 解析。
 - **AC4** `package.json`：`dependencies` 为空，`sideEffects: false`，`exports` 提供 `import`／`require`／`types` 三种条件，`files` 只含 `dist`、两版 README、LICENSE、CHANGELOG，有 `publishConfig`（公共 registry、`access: public`）。
@@ -502,4 +502,4 @@ export function createTabLeader(options: TabLeaderOptions): TabLeader {
 | 2026-11-27 | 措辞对齐 T51 合入后的实现（T63）：T51 修复了强力后台节流下 locks 档间隔任务重复运行、lease 档选不出 Leader 的问题，Spec 措辞随之对齐，行为设计不变。R9 补「已过期但 `tab`、`gen` 仍是自己的」；R10、R17 第 3 步读回确认时遇到这种情况续写并当选、不放弃；R11 Leader 核对遇到这种情况续写、不让出；I3 补例外：Web Locks 档抢锁当选后 `createTabInterval` 先等 1 秒再 tick，期间 `check()`、切回前台不运行，`createTabLeader` 不受影响 |
 | 2026-11-28 | 缺陷修复（T87，用户批准扩项 C89）：电池供电、所有标签页在后台时，强力节流让所有标签页每分钟同一刻醒、先后不定，正在确认或续期的租约此时已过期，先醒的标签页按 R9、R10 直接覆盖，导致几分钟选不出 Leader。R9 加例外、R10 加例外与代价：定时参选被推迟时，别人在本次定时本该运行之后才过期的租约先不写入，下一次定时参选仍未续期再写入；持有者真冻结或崩溃且全员强力节流时接管晚约 1 分钟。前台行为不变 |
 | 2026-12-05 | 新增可选定时任务原生冻结让锁能力，默认关闭，细则见 interval-freeze-release 模块；按本模块验收复审。 |
-| 2026-12-06 | 提出 0.4.0 保守冻结行为及受控预约条款，保留历史失败与原验收门槛；本修订待项目流程审阅。 |
+| 2026-12-06 | 仓库所有者确认 0.4.0 保守冻结、七项受控预约契约及全量验收口径，保留原六项失败，V5 手动项不延期。 |
