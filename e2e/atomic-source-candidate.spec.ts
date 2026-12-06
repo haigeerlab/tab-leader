@@ -23,15 +23,21 @@ for (const delay of [500, 1500]) {
     }, name)
     await expect.poll(() => a.evaluate(() => (window as any).calls.length)).toBe(1)
     await b.evaluate(
-      async ({ name, delay }) => {
-        const original = Storage.prototype.getItem,
-          until = Date.now() + delay
+      async ({ name }) => {
+        const original = Storage.prototype.getItem
+        const w = window as any
+        w.maskActive = false
+        w.maskedReads = 0
+        w.maskUntil = 0
         Storage.prototype.getItem = function (key: string) {
-          return key === `${name}:last` && Date.now() < until ? null : original.call(this, key)
+          if (key === `${name}:last` && w.maskActive && (w.maskedReads === 0 || Date.now() < w.maskUntil)) {
+            w.maskedReads++
+            return null
+          }
+          return original.call(this, key)
         }
         const url = '/dist/index.js'
         const api = await import(url)
-        const w = window as any
         w.calls = []
         w.task = api.createTabInterval({
           name,
@@ -43,11 +49,19 @@ for (const delay of [500, 1500]) {
         })
         w.task.start()
       },
-      { name, delay },
+      { name },
     )
-    expect(await b.evaluate((name) => localStorage.getItem(`${name}:last`), name)).toBe(null)
     await a.evaluate(() => document.dispatchEvent(new Event('freeze')))
+    expect(await a.evaluate(() => (window as any).task.isLeader)).toBe(true)
+    expect(await b.evaluate(() => (window as any).task.isLeader)).toBe(false)
+    await b.evaluate((delay) => {
+      const w = window as any
+      w.maskActive = true
+      w.maskUntil = Date.now() + delay
+    }, delay)
+    await a.close()
     await expect.poll(() => b.evaluate(() => (window as any).task.isLeader)).toBe(true)
+    await expect.poll(() => b.evaluate(() => (window as any).maskedReads)).toBeGreaterThan(0)
     await b.waitForTimeout(delay + 100)
     expect(await b.evaluate(() => (window as any).calls.length)).toBe(0)
   })

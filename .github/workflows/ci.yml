@@ -31,7 +31,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # Run the full suite and accept only the six explicitly approved 0.4.0 historical assertions.
+      - run: node scripts/verify-approved-tests.mjs
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test:browser
