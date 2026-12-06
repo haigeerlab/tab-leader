@@ -44,6 +44,17 @@ test('backward clock resets the reservation without changing identity or token',
   expect(await db.claim('job', 'guest', 600, 100, 'seed')).toBe('seed:2')
 })
 
+test('a pre-generation reservation upgrades without reusing its token or losing the interval', async () => {
+  await put('job', { at: 1000, id: 'guest', token: 'old:1' })
+  const db = createAtomicLab()
+  expect(await db.claim('job', 'guest', 1099, 100, 'old:1')).toBe(false)
+  const token = await db.claim('job', 'guest', 1100, 100, 'old:1')
+  expect(token).toBe('old:1:1')
+  expect(await db.release('job', 'old:1', 'guest')).toBe(false)
+  expect(await db.release('job', 'old:1:1', 'guest')).toBe(true)
+  expect(await db.claim('job', 'guest', 1101, 100, 'old:1')).toBe('old:1:2')
+})
+
 test.each([
   null,
   { at: 'invalid', id: 'other', token: 'old' },
