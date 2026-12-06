@@ -50,6 +50,7 @@ interface LockEntry {
   resolve: (value: unknown) => void
   reject: (reason: unknown) => void
   stolen: boolean
+  cleanupAbort?: () => void
 }
 
 export interface WorldOptions {
@@ -105,6 +106,8 @@ export function createWorld(options: WorldOptions = {}) {
   const timers = new Map<number, Timer>()
   const frozen = new Set<Tab>()
   const store = new Map<string, string>()
+  const atomicLab = new Map<string, { id: string; at: number; token: string }>()
+  const atomicGenerations = new Map<string, number>()
   const tabs: Tab[] = []
   const queues = new Map<string, { held: LockEntry | null; waiting: LockEntry[] }>()
 
@@ -155,6 +158,7 @@ export function createWorld(options: WorldOptions = {}) {
     const queue = lockQueue(name)
     if (queue.held || queue.waiting.length === 0) return
     const entry = queue.waiting.shift()!
+    entry.cleanupAbort?.()
     queue.held = entry
     // The callback runs in the holder's own task queue: a frozen tab holds the lock without running it.
     void Promise.resolve().then(() =>
@@ -190,6 +194,26 @@ export function createWorld(options: WorldOptions = {}) {
         return new Promise((resolve, reject) => {
           const queue = lockQueue(name)
           const entry: LockEntry = { owner, callback, resolve, reject, stolen: false }
+          if (opts.signal) {
+            const signal = opts.signal
+            const abort = () => {
+              const index = queue.waiting.indexOf(entry)
+              if (index < 0) return
+              queue.waiting.splice(index, 1)
+              const error = new Error('Pending lock request aborted')
+              error.name = 'AbortError'
+              reject(error)
+              pump(name)
+            }
+            entry.cleanupAbort = () => signal.removeEventListener('abort', abort)
+            if (signal.aborted) {
+              const error = new Error('Pending lock request aborted')
+              error.name = 'AbortError'
+              reject(error)
+              return
+            }
+            signal.addEventListener('abort', abort, { once: true })
+          }
           if (opts && opts.steal) {
             const old = queue.held
             if (old) {
@@ -340,6 +364,27 @@ export function createWorld(options: WorldOptions = {}) {
           return localStorage
         },
         now: () => now,
+        atomicLab: {
+          async claim(name, id, at, interval, token) {
+            const last = atomicLab.get(name)
+            if (last && at < last.at) {
+              atomicLab.set(name, { ...last, at })
+              return false
+            }
+            if (last && last.id === id && at - last.at < interval) return false
+            const generation = (atomicGenerations.get(name) || 0) + 1
+            atomicGenerations.set(name, generation)
+            const claimedToken = token + ':' + generation
+            atomicLab.set(name, { id, at, token: claimedToken })
+            return claimedToken
+          },
+          async release(name, token, id) {
+            const last = atomicLab.get(name)
+            if (!last || last.token !== token || (id !== undefined && last.id !== id)) return false
+            atomicLab.delete(name)
+            return true
+          },
+        },
         setTimeout(fn, ms) {
           const id = ++seq
           const timerLevel = level + 1

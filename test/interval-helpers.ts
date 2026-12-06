@@ -1,5 +1,5 @@
 import { createTabInterval } from '../src/interval'
-import type { TabInterval, TabIntervalOptions } from '../src/types'
+import type { AtomicTabInterval, TabIntervalOptions } from '../src/types'
 import type { Tab, World } from './world'
 
 export const SEC = 1000
@@ -8,7 +8,7 @@ export const INTERVAL = 3 * MIN
 
 export interface Runner {
   tab: Tab
-  task: TabInterval
+  task: AtomicTabInterval
   identity: string
 }
 

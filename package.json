@@ -1,6 +1,6 @@
 {
   "name": "tab-leader",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Elect one leader among same-origin browser tabs, take over from frozen leaders, and fall back to localStorage leases on browsers without Web Locks.",
   "keywords": [
     "tab",
@@ -71,6 +71,7 @@
     "acorn": "~8.19.0",
     "eslint": "~10.14.0",
     "eslint-plugin-compat": "~7.0.2",
+    "fake-indexeddb": "6.2.9",
     "globals": "^17.14.0",
     "prettier": "~3.10.1",
     "tsdown": "~0.23.7",

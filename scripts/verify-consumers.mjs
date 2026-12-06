@@ -76,7 +76,11 @@ export default defineConfig({
 })
 `,
   'index.html': `<!doctype html><html><body><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>\n`,
-  'src/main.ts': `import { createTabInterval, createTabLeader, type TabLeader, type TabLeaderMode } from 'tab-leader'
+  'src/main.ts': `import { createTabInterval, createTabLeader, type TabInterval, type TabLeader, type TabLeaderMode } from 'tab-leader'
+
+// A consumer's old structural implementation remains assignable, while a factory result exposes the new method.
+const oldInterval: TabInterval = { start() {}, check() {}, destroy() {}, isLeader: false, mode: 'none' }
+void oldInterval
 
 const leader: TabLeader = createTabLeader({
   name: 'consumer-vite',
@@ -84,6 +88,7 @@ const leader: TabLeader = createTabLeader({
   onFollower: () => render(),
 })
 const ticker = createTabInterval({ name: 'consumer-vite:interval', interval: 60_000, run: () => fetch('/ping') })
+if (false) void ticker.releaseKnownUnsent('token', 'guest')
 
 function render(): void {
   const mode: TabLeaderMode = leader.mode
@@ -123,18 +128,20 @@ write(nuxt, {
 })
 `,
   'app.vue': `<script setup lang="ts">
-import { createTabLeader } from 'tab-leader'
+import { createTabInterval, createTabLeader, type AtomicTabInterval } from 'tab-leader'
 
 const leader = createTabLeader({ name: 'consumer-nuxt' })
+const periodic: AtomicTabInterval = createTabInterval({ name: 'consumer-nuxt:interval', interval: 60_000, run() {} })
 // On the server start() must be a no-op: no window, no timers, no throw.
-if (import.meta.server) leader.start()
+if (import.meta.server) { leader.start(); periodic.start() }
+void periodic.releaseKnownUnsent
 const serverMode = leader.mode
 const role = ref('pending')
 onMounted(() => {
   leader.start()
   role.value = leader.mode
 })
-onBeforeUnmount(() => leader.destroy())
+onBeforeUnmount(() => { leader.destroy(); periodic.destroy() })
 </script>
 
 <template>

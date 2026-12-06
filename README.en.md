@@ -74,6 +74,12 @@ task.check()   // check now (runs only if due or the key changed; never forces a
 
 When `canRun` returns `false`, the tick does nothing at all (the run record is neither read nor written, nothing runs) and it asks again after 1 second; once it allows, the usual rules apply. Note that the two handle errors in opposite ways: a throwing `canRun` counts as `true` (the task runs as usual), while a throwing `key` never triggers a run.
 
+`releaseOnFreeze` is reserved: because continuous participation of all same-name pages cannot currently be verified, a freeze does not trigger early lock release. Election after an ordinary page close remains unchanged; no fixed freeze takeover time is guaranteed. See the [API reference](docs/guide/api.md).
+
+When atomic reservations or this option are enabled, a frozen waiting page attempts to cancel its ungranted lock request and rejoin after resuming. It may still block others if cancellation is unavailable, the callback does not run, or the lock has already been granted.
+
+The controlled atomic reservation contract for 0.4.0 is confirmed and disabled by default. Enable it only when all same-name participants and sending paths are continuously controlled. Older pages or uncontrolled sending paths can still duplicate work; disabling freeze release alone does not prevent this. See the [API reference](docs/guide/api.md).
+
 See the [API reference](docs/guide/api.md) for every option and the [recipes](docs/guide/recipes.md) for more usage.
 
 ## How it works
