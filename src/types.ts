@@ -103,9 +103,13 @@ export interface TabInterval {
   start(): void
   /** Run now if this tab is the leader and the interval elapsed or the key changed. Never forces a run. */
   check(): void
-  /** Experimental: caller must prove this exact attempt never invoked its transport. */
-  releaseKnownUnsent(claimToken: string, identity: string): Promise<boolean>
   destroy(): void
   readonly isLeader: boolean
   readonly mode: TabLeaderMode
+}
+
+/** A created interval also exposes the experimental explicit unsent-proof operation. */
+export interface AtomicTabInterval extends TabInterval {
+  /** Experimental: caller must prove this exact attempt never invoked its transport. */
+  releaseKnownUnsent(claimToken: string, identity: string): Promise<boolean>
 }

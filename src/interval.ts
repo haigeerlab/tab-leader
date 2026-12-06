@@ -1,6 +1,6 @@
 import { createCore } from './core'
 import { isRecord, readJson, writeJson } from './env'
-import type { TabInterval, TabIntervalOptions } from './types'
+import type { AtomicTabInterval, TabIntervalOptions } from './types'
 
 /** Fixed delay before asking `canRun` again after a skip (I7 step 4). */
 const RETRY_DELAY = 1000
@@ -18,7 +18,7 @@ interface Last {
 }
 
 /** Run `options.run` at most once per `options.interval` across all tabs sharing `options.name`. */
-export function createTabInterval(options: TabIntervalOptions): TabInterval {
+export function createTabInterval(options: TabIntervalOptions): AtomicTabInterval {
   const { interval, run, key, canRun } = options
   const lastKey = options.name + ':last'
   let memory: Last | null = null
