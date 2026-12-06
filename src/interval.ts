@@ -152,11 +152,11 @@ export function createTabInterval(options: TabIntervalOptions): TabInterval {
             blocked() ||
             currentId(readLast()) !== id
           ) {
-            await atomic.release(options.name, token)
+            await atomic.release(options.name, claimed)
             return
           }
           writeLast({ at: core.env!.now(), id })
-          fire(token)
+          fire(claimed)
         })
         .then(done, done)
       return

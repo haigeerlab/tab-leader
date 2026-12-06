@@ -9,7 +9,7 @@ test('two distinct candidates preserve a same-protocol reservation through updat
   const current = await readFile('dist/index.js')
   const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
   expect(sha(previous)).toBe('b627508373c11960159ad6ed6a11eae7e14db5b83f57bf01c91cb1621ff3e264')
-  expect(sha(current)).toBe('34ebee43edd98648c5a79dc4d22d5535fd78530aac6af510656959a4a582e2c1')
+  expect(sha(current)).toBe('d1dbf24c596aeb1172951b138d266455e4a4231e95d3f9c22df1c5a93c0e98f5')
 
   await context.route('**/dist/atomic-previous.js', (route) =>
     route.fulfill({

@@ -17,7 +17,7 @@ export interface TabLeaderLockManager {
 export interface TabLeaderEnv {
   /** Isolated atomic coordination experiment; not part of the published contract. */
   atomicLab?: {
-    claim(name: string, id: string, now: number, interval: number, token: string): Promise<boolean>
+    claim(name: string, id: string, now: number, interval: number, token: string): Promise<string | false>
     release(name: string, token: string, id?: string): Promise<boolean>
   }
   window: {

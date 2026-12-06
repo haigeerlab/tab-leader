@@ -6,14 +6,14 @@ test('a delayed claim from an old term must not stall a page that became leader 
   const world = createWorld()
   const tab = world.openTab()
   const original = tab.env.atomicLab!
-  let finish!: (value: boolean) => void
+  let finish!: (value: string | false) => void
   let calls = 0
   tab.env.atomicLab = {
     ...original,
     claim(...args) {
       calls++
       if (calls === 1)
-        return new Promise<boolean>((resolve) => {
+        return new Promise<string | false>((resolve) => {
           finish = resolve
         })
       return original.claim(...args)
@@ -37,14 +37,14 @@ test('an old claim completing during stolen-lock settling does not cancel the se
   const world = createWorld()
   const tab = world.openTab()
   const original = tab.env.atomicLab!
-  let finish!: (value: boolean) => void
+  let finish!: (value: string | false) => void
   let calls = 0
   tab.env.atomicLab = {
     ...original,
     claim(...args) {
       calls++
       if (calls === 1)
-        return new Promise<boolean>((resolve) => {
+        return new Promise<string | false>((resolve) => {
           finish = resolve
         })
       return original.claim(...args)

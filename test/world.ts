@@ -107,6 +107,7 @@ export function createWorld(options: WorldOptions = {}) {
   const frozen = new Set<Tab>()
   const store = new Map<string, string>()
   const atomicLab = new Map<string, { id: string; at: number; token: string }>()
+  const atomicGenerations = new Map<string, number>()
   const tabs: Tab[] = []
   const queues = new Map<string, { held: LockEntry | null; waiting: LockEntry[] }>()
 
@@ -371,8 +372,11 @@ export function createWorld(options: WorldOptions = {}) {
               return false
             }
             if (last && last.id === id && at - last.at < interval) return false
-            atomicLab.set(name, { id, at, token })
-            return true
+            const generation = (atomicGenerations.get(name) || 0) + 1
+            atomicGenerations.set(name, generation)
+            const claimedToken = token + ':' + generation
+            atomicLab.set(name, { id, at, token: claimedToken })
+            return claimedToken
           },
           async release(name, token, id) {
             const last = atomicLab.get(name)
