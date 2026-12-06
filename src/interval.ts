@@ -27,6 +27,9 @@ export function createTabInterval(options: TabIntervalOptions): TabInterval {
   let term = 0
   /** Waiting out TAKEOVER_DELAY: no tick runs until it has passed. */
   let settling = false
+  let atomicBusy = false
+  let atomicSequence = 0
+  const atomicOwner = Math.random().toString(36).slice(2)
 
   const core = createCore(options, {
     releaseOnFreeze: options.releaseOnFreeze === true,
@@ -93,9 +96,9 @@ export function createTabInterval(options: TabIntervalOptions): TabInterval {
     }
   }
 
-  function fire(): void {
+  function fire(claimToken?: string): void {
     try {
-      Promise.resolve(run()).catch(() => {})
+      Promise.resolve(claimToken === undefined ? run() : run(claimToken)).catch(() => {})
     } catch {
       // A synchronous throw does not affect later cycles (I4).
     }
@@ -125,6 +128,29 @@ export function createTabInterval(options: TabIntervalOptions): TabInterval {
     // Clock moved back: do not run; restart the interval from now (I1 step 4).
     const rolledBack = last !== null && now < last.at
     const due = last === null || last.id !== id || (!rolledBack && now - last.at >= interval)
+    const atomic = options.atomicReservation === true && core.mode === 'locks' ? core.env!.atomicLab : undefined
+    if (options.atomicReservation === true) {
+      if (!atomic) return
+      if (rolledBack) writeLast({ at: now, id: last.id })
+      if (atomicBusy) return
+      atomicBusy = true
+      const myTerm = term
+      const token = `${atomicOwner}:${++atomicSequence}`
+      const done = (): void => {
+        atomicBusy = false
+        if (core.isLeader && !settling) schedule(RETRY_DELAY)
+      }
+      void atomic.claim(options.name, id, now, interval, token).then(async (claimed) => {
+        if (!claimed) return
+        if (myTerm !== term || !core.isLeader || !core.verify() || blocked() || currentId(readLast()) !== id) {
+          await atomic.release(options.name, token)
+          return
+        }
+        writeLast({ at: core.env!.now(), id })
+        fire(token)
+      }).then(done, done)
+      return
+    }
     if (due) {
       writeLast({ at: now, id })
       lastAt = now
@@ -139,6 +165,13 @@ export function createTabInterval(options: TabIntervalOptions): TabInterval {
   return {
     start: core.start,
     check: () => tick(),
+    async releaseKnownUnsent(claimToken, identity) {
+      const atomic = core.env?.atomicLab
+      if (options.atomicReservation !== true || !atomic || core.mode !== 'locks' || !core.isLeader || blocked() || currentId(readLast()) !== identity) return false
+      const released = await atomic.release(options.name, claimToken, identity)
+      if (released) tick()
+      return released
+    },
     destroy() {
       term++
       settling = false

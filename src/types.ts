@@ -15,6 +15,11 @@ export interface TabLeaderLockManager {
 
 /** Browser globals used by the library. Injected in tests; defaults to the real globals. */
 export interface TabLeaderEnv {
+  /** Isolated atomic coordination experiment; not part of the published contract. */
+  atomicLab?: {
+    claim(name: string, id: string, now: number, interval: number, token: string): Promise<boolean>
+    release(name: string, token: string, id?: string): Promise<boolean>
+  }
   window: {
     addEventListener(type: string, listener: (event: any) => void): void
     removeEventListener(type: string, listener: (event: any) => void): void
@@ -78,10 +83,12 @@ export interface TabLeader {
 export interface TabIntervalOptions extends Omit<TabLeaderOptions, 'onLeader' | 'onFollower'> {
   /** Experimental: suspend this interval when a native page freeze event is delivered. */
   releaseOnFreeze?: boolean
+  /** Experimental: require a participating shared atomic reservation. */
+  atomicReservation?: boolean
   /** Minimum time between two runs across all tabs and reloads, in ms. */
   interval: number
   /** The work. Return value is ignored; sync throws and rejections are swallowed and not retried. */
-  run: () => unknown
+  run: (claimToken?: string) => unknown
   /** Optional context identity; a change triggers an immediate run. */
   key?: () => string
   /**
@@ -96,6 +103,8 @@ export interface TabInterval {
   start(): void
   /** Run now if this tab is the leader and the interval elapsed or the key changed. Never forces a run. */
   check(): void
+  /** Experimental: caller must prove this exact attempt never invoked its transport. */
+  releaseKnownUnsent(claimToken: string, identity: string): Promise<boolean>
   destroy(): void
   readonly isLeader: boolean
   readonly mode: TabLeaderMode

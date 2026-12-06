@@ -106,6 +106,7 @@ export function createWorld(options: WorldOptions = {}) {
   const timers = new Map<number, Timer>()
   const frozen = new Set<Tab>()
   const store = new Map<string, string>()
+  const atomicLab = new Map<string, { id: string; at: number; token: string }>()
   const tabs: Tab[] = []
   const queues = new Map<string, { held: LockEntry | null; waiting: LockEntry[] }>()
 
@@ -362,6 +363,24 @@ export function createWorld(options: WorldOptions = {}) {
           return localStorage
         },
         now: () => now,
+        atomicLab: {
+          async claim(name, id, at, interval, token) {
+            const last = atomicLab.get(name)
+            if (last && at < last.at) {
+              atomicLab.set(name, { ...last, at })
+              return false
+            }
+            if (last && last.id === id && at - last.at < interval) return false
+            atomicLab.set(name, { id, at, token })
+            return true
+          },
+          async release(name, token, id) {
+            const last = atomicLab.get(name)
+            if (!last || last.token !== token || (id !== undefined && last.id !== id)) return false
+            atomicLab.delete(name)
+            return true
+          },
+        },
         setTimeout(fn, ms) {
           const id = ++seq
           const timerLevel = level + 1
