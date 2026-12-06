@@ -159,6 +159,8 @@ task.check()
 
 当前没有可验证的全员持续参与协议，不启用冻结快速让锁；单页配置或瞬时参与者快照都不能证明后来页面也受控。共享 last 仅记录运行尝试，不代表网络请求成功；在途请求及跨进程传播可能重叠，严格去重需服务端支持。
 
+显式开启 `atomicReservation` 或 `releaseOnFreeze` 时，Web Locks 下已排队的等待页收到冻结事件会尝试取消待锁并在恢复后重排，不影响持锁主。取消能力不可用、冻结回调未运行或锁已授予但回调尚未执行时，等待页仍可能阻塞后续页面；两个选项均关闭时不改变原有行为。
+
 受控预约仍是[待审草案](../../spec/interval-atomic-reservation.md)。类型候选保留旧 `TabInterval` 结构，`createTabInterval` 返回包含证明释放方法的扩展类型 `AtomicTabInterval`；该方法仅供经验证的未发送证明使用。
 
 `canRun` 的几点说明：

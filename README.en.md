@@ -76,6 +76,8 @@ When `canRun` returns `false`, the tick does nothing at all (the run record is n
 
 `releaseOnFreeze` is reserved: because continuous participation of all same-name pages cannot currently be verified, a freeze does not trigger early lock release. Election after an ordinary page close remains unchanged; no fixed freeze takeover time is guaranteed. See the [API reference](docs/guide/api.md).
 
+When atomic reservations or this option are enabled, a frozen waiting page attempts to cancel its ungranted lock request and rejoin after resuming. It may still block others if cancellation is unavailable, the callback does not run, or the lock has already been granted.
+
 Controlled atomic reservations are a [proposal under review](spec/interval-atomic-reservation.md), disabled by default and not yet released. Older pages or sending paths outside continuous control can still duplicate work; disabling freeze release alone does not prevent this.
 
 See the [API reference](docs/guide/api.md) for every option and the [recipes](docs/guide/recipes.md) for more usage.

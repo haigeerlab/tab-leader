@@ -59,6 +59,8 @@ export interface Hooks {
   /** Called after the core handled a foreground event. */
   onActive?: () => void
   releaseOnFreeze?: boolean
+  /** Suspend only a waiting contender, without releasing a leader on freeze. */
+  suspendWaitingOnFreeze?: boolean
 }
 
 export interface CoreHandle {
@@ -167,7 +169,7 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
       return tabId
     },
     settings,
-    cancelPendingLock: hooks.releaseOnFreeze === true,
+    cancelPendingLock: hooks.releaseOnFreeze === true || hooks.suspendWaitingOnFreeze === true,
     get storage() {
       return storage
     },
@@ -267,9 +269,10 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
       frozenSuspend = false
       suspend()
     })
-    if (hooks.releaseOnFreeze) {
+    if (hooks.releaseOnFreeze || hooks.suspendWaitingOnFreeze) {
       listen('document', 'freeze', () => {
         if (mode !== 'locks' || (state !== 'waiting' && state !== 'leader')) return
+        if (state === 'leader' && !hooks.releaseOnFreeze) return
         frozenSuspend = true
         suspend()
       })

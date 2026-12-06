@@ -4,7 +4,7 @@
 
 ## 候选与接口
 
-- 本地源码基线 `e2595a4796da0710e18850264eb370138e136943`；干净源码执行 `pnpm build`，ESM SHA-256 `f81582cc94ff6b2c466aa0e742bf5e908e1b22490ed21f0931e6f125d6e515e7`，CJS `efd9b7e40f7b6f246bbe3c283ba7b607283a391aeb5edabce6adff06b4197467`；声明两格式均为 `29b3cffc9754eac23cdb28f8ae3dc3e3d20f04943b5b6f9736ef933614fddf00`。构建通过 ES2017 解析。该构建用于本地审核，不是正式依赖来源或发布包。
+- 本地源码基线 `dbe85d884207a8912c5b61ea077c592febea61f5` 上增加冻结等待页撤队的待审改动；`pnpm build` 的 ESM SHA-256 `146a558a0b3b3d350963af8b14129f4a91a5c41dc61ca79162eb90dc31d1a115`，CJS `3c8ab32d04d21172c8821a2447d5a5b2a7a30f99593c183edfe7cc811c7cdcb7`；声明两格式均为 `29b3cffc9754eac23cdb28f8ae3dc3e3d20f04943b5b6f9736ef933614fddf00`。构建通过 ES2017 解析。该构建用于本地审核，不是正式依赖来源或发布包。
 - `atomicReservation` 与 `releaseOnFreeze` 均默认关闭。显式预约时在运行前以任务及身份事务性预约，向 `run(token)` 提供尝试标识；`releaseKnownUnsent(token, identity)` 仅在接入方已经可靠证明尚未调用发送时由当前主使用。详见[预约契约草案](../../spec/interval-atomic-reservation.md)。
 - 当前无法在库内证明所有同名页面和未来页面从首发持续经过不可旁路的入口、出站与同一代次屏障。因此不论参数如何，冻结事件不主动让锁；普通关闭按原有逻辑接棒。不能声称冻结后五秒内恢复，也不能将外部布尔或失效通知当作证明。无证据时保持该行为，正向快接棒尚未成为正式库能力。
 - 普通关闭路径、旧页面绕过或原 500 毫秒传播延迟下的既有重复风险不因关闭主动让锁而消失；未升级页面不参与原子预约。旧版混开及新版仅开启冻结让锁的历史失败各自保留，不能由受控实验替代。
@@ -17,9 +17,9 @@
 
 ## V1–V5 及尚欠事项
 
-- V1：保守路径定向测试和历史失败分类见[保守候选记录](conservative-freeze-review.md)。原冻结测试六项未通过，不能报全量通过；最终覆盖率、适用变异及规格审查仍待完成。
-- V2：受控模型与三引擎合成事件已有记录；快接棒正例属于不同隔离运行时，不能作为本 ESM 的通过结果。最终适用浏览器套件和历史失败须按批准契约收口。
-- V3：已获准在本地生成验证用临时包，SHA-256 `77906229a251d74a01d496e2ab053568530bcc097f4dde034fbb8cb1bd01397d`，integrity `sha512-VgsxPzuHfUSPzV2/xHkm4jZjSultWEFZskJ56FAKH0NZ7J/KI0mQefHW+IGlFiiZDWN2H+bpAb6XY9bDuTQoUA==`。标准脚本在全新离线安装 Vite 插件时因缓存缺失停止；随后复制既有本地消费者及其已安装依赖到独立目录，在两个目录分别离线安装此包，核对 ESM/CJS 指纹与上文一致。Vite 5.4.21、plugin-legacy 5.4.1 和 TypeScript 5.2.2 的类型检查及构建通过；Nuxt 3.11.2 构建与本地 SSR HTTP 200、服务端 `mode` 为 `none` 通过。SSR 需在获准的本机回环服务上验证，沙箱内监听被拒；结果不代表联网全新依赖安装或行为验证。该包仅用于本地验证，不作为正式依赖或发布物。
+- V1：保守路径定向测试和历史失败分类见[保守候选记录](conservative-freeze-review.md)。本轮全量 `pnpm test` 为 214 通过、原冻结测试六项失败；随后新增的一项原子预约单开时持锁主冻结仍保留锁的定向测试通过，全量未重跑。最终覆盖率、适用变异及规格审查仍待完成。
+- V2：当前 ESM 的 Chromium、Firefox、WebKit 各一轮通过合成冻结事件、真实 Web Locks 队列及普通关页接棒；不代表原生冻结事件。快接棒正例属于不同隔离运行时，不能作为本 ESM 的通过结果。最终适用浏览器套件和历史失败须按批准契约收口。
+- V3：当前 ESM `146a…` 的本地临时包 SHA-256 `60381ea11a0ae8fd28ecd7b36845d906baef20e8b5f4921c821225b49ba10675`，integrity `sha512-AQonynRtNAaKJwr/0Fq0Qh5kaaqQhePGFrX1GdPhm/pHee8767XYOor2mKv9uycMhboA9FWEtFmDRuaC6tbwXQ==`。在独立 Vite 和 Nuxt 消费者中离线安装该包并核对 ESM/CJS 与候选一致，Vite 5.4.21、plugin-legacy 5.4.1、TypeScript 5.2.2 检查及构建通过；Nuxt 3.11.2 构建和本机回环 SSR HTTP 200、服务端 `mode=none` 通过。复用本地已安装的消费者依赖，不代表全新离线依赖解析或行为验证；临时包不作正式依赖或发布物。
 - V4：接入方同源实验已覆盖条件性入口、防重、冻结及身份交错，但使用不同的仅联调用 ESM 和本机出站关口。真实部署关口、未受控旧页、历史未知请求与正式候选接入均未证明；不以实验结果推断全部混开安全。
 - V5：先前旧浏览器结果按对应 ESM 和具体场景引用，不自动覆盖本候选；已同意的 iOS 12.x 及 Safari 个别条件延期保留，其他适用项核实。iOS 目标设备和可信入口的接入方覆盖按实际情况另列。
 
