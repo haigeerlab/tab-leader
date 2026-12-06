@@ -1,8 +1,33 @@
 import type { TabLeaderEnv } from './types'
 
+interface Reservation {
+  at: number
+  id: string
+  token: string
+}
+
+function validReservation(value: unknown): value is Reservation {
+  if (typeof value !== 'object' || value === null) return false
+  const record = value as Partial<Reservation>
+  return (
+    typeof record.at === 'number' &&
+    Number.isFinite(record.at) &&
+    typeof record.id === 'string' &&
+    typeof record.token === 'string' &&
+    record.token.length > 0
+  )
+}
+
 /** Experimental shared reservations; all participants must opt into the same protocol. */
 export function createAtomicLab(): NonNullable<TabLeaderEnv['atomicLab']> {
-  async function change(name: string, operation: 'claim' | 'release', id: string | undefined, now: number, interval: number, token: string): Promise<boolean> {
+  async function change(
+    name: string,
+    operation: 'claim' | 'release',
+    id: string | undefined,
+    now: number,
+    interval: number,
+    token: string,
+  ): Promise<boolean> {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('tab-leader-atomic-v1-isolated', 1)
       request.onupgradeneeded = () => request.result.createObjectStore('reservations')
@@ -15,7 +40,9 @@ export function createAtomicLab(): NonNullable<TabLeaderEnv['atomicLab']> {
       const read = rows.get(name)
       let result = false
       read.onsuccess = () => {
-        const previous = read.result as { at: number; id: string; token: string } | undefined
+        const value: unknown = read.result
+        if (value !== undefined && !validReservation(value)) return
+        const previous = value
         if (operation === 'claim') {
           if (previous && now < previous.at) {
             rows.put({ at: now, id: previous.id, token: previous.token }, name)
@@ -28,9 +55,18 @@ export function createAtomicLab(): NonNullable<TabLeaderEnv['atomicLab']> {
           result = true
         }
       }
-      tx.oncomplete = () => { db.close(); resolve(result) }
-      tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB transaction failed')) }
-      tx.onabort = () => { db.close(); reject(tx.error || new Error('IndexedDB transaction aborted')) }
+      tx.oncomplete = () => {
+        db.close()
+        resolve(result)
+      }
+      tx.onerror = () => {
+        db.close()
+        reject(tx.error || new Error('IndexedDB transaction failed'))
+      }
+      tx.onabort = () => {
+        db.close()
+        reject(tx.error || new Error('IndexedDB transaction aborted'))
+      }
     })
   }
   return {

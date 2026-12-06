@@ -12,7 +12,10 @@ test('a delayed claim from an old term must not stall a page that became leader 
     ...original,
     claim(...args) {
       calls++
-      if (calls === 1) return new Promise<boolean>((resolve) => { finish = resolve })
+      if (calls === 1)
+        return new Promise<boolean>((resolve) => {
+          finish = resolve
+        })
       return original.claim(...args)
     },
   }
@@ -40,7 +43,10 @@ test('an old claim completing during stolen-lock settling does not cancel the se
     ...original,
     claim(...args) {
       calls++
-      if (calls === 1) return new Promise<boolean>((resolve) => { finish = resolve })
+      if (calls === 1)
+        return new Promise<boolean>((resolve) => {
+          finish = resolve
+        })
       return original.claim(...args)
     },
   }

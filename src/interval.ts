@@ -128,7 +128,8 @@ export function createTabInterval(options: TabIntervalOptions): TabInterval {
     // Clock moved back: do not run; restart the interval from now (I1 step 4).
     const rolledBack = last !== null && now < last.at
     const due = last === null || last.id !== id || (!rolledBack && now - last.at >= interval)
-    const atomic = options.atomicReservation === true && core.mode === 'locks' ? core.env!.atomicLab : undefined
+    const atomic =
+      options.atomicReservation === true && core.mode === 'locks' ? core.env!.atomicLab : undefined
     if (options.atomicReservation === true) {
       if (!atomic) return
       if (rolledBack) writeLast({ at: now, id: last.id })
@@ -140,15 +141,24 @@ export function createTabInterval(options: TabIntervalOptions): TabInterval {
         atomicBusy = false
         if (core.isLeader && !settling) schedule(RETRY_DELAY)
       }
-      void atomic.claim(options.name, id, now, interval, token).then(async (claimed) => {
-        if (!claimed) return
-        if (myTerm !== term || !core.isLeader || !core.verify() || blocked() || currentId(readLast()) !== id) {
-          await atomic.release(options.name, token)
-          return
-        }
-        writeLast({ at: core.env!.now(), id })
-        fire(token)
-      }).then(done, done)
+      void atomic
+        .claim(options.name, id, now, interval, token)
+        .then(async (claimed) => {
+          if (!claimed) return
+          if (
+            myTerm !== term ||
+            !core.isLeader ||
+            !core.verify() ||
+            blocked() ||
+            currentId(readLast()) !== id
+          ) {
+            await atomic.release(options.name, token)
+            return
+          }
+          writeLast({ at: core.env!.now(), id })
+          fire(token)
+        })
+        .then(done, done)
       return
     }
     if (due) {
@@ -167,7 +177,15 @@ export function createTabInterval(options: TabIntervalOptions): TabInterval {
     check: () => tick(),
     async releaseKnownUnsent(claimToken, identity) {
       const atomic = core.env?.atomicLab
-      if (options.atomicReservation !== true || !atomic || core.mode !== 'locks' || !core.isLeader || blocked() || currentId(readLast()) !== identity) return false
+      if (
+        options.atomicReservation !== true ||
+        !atomic ||
+        core.mode !== 'locks' ||
+        !core.isLeader ||
+        blocked() ||
+        currentId(readLast()) !== identity
+      )
+        return false
       const released = await atomic.release(options.name, claimToken, identity)
       if (released) tick()
       return released

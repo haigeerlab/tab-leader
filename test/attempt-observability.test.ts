@@ -12,7 +12,9 @@ test('a recorded attempt is indistinguishable after a synchronous send failure',
     return world.store.get('app:last')
   }
   const recordedAfterSend = await observe(() => {})
-  const recordedBeforeFailedSend = await observe(() => { throw new Error('not sent') })
+  const recordedBeforeFailedSend = await observe(() => {
+    throw new Error('not sent')
+  })
   expect(recordedAfterSend).toBeDefined()
   expect(recordedBeforeFailedSend).toEqual(recordedAfterSend)
 })

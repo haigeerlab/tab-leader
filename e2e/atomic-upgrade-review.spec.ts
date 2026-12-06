@@ -2,16 +2,22 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
-test('two distinct candidates preserve a same-protocol reservation through update and rollback', async ({ context }) => {
+test('two distinct candidates preserve a same-protocol reservation through update and rollback', async ({
+  context,
+}) => {
   const previous = await readFile('e2e/fixtures/atomic-previous-b627.txt')
   const current = await readFile('dist/index.js')
   const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
   expect(sha(previous)).toBe('b627508373c11960159ad6ed6a11eae7e14db5b83f57bf01c91cb1621ff3e264')
-  expect(sha(current)).toBe('057905dd9f3995df46af3f4ce6d79cc71f59a53ffbff3ae968324fa495c46b95')
+  expect(sha(current)).toBe('34ebee43edd98648c5a79dc4d22d5535fd78530aac6af510656959a4a582e2c1')
 
-  await context.route('**/dist/atomic-previous.js', (route) => route.fulfill({
-    status: 200, contentType: 'text/javascript', body: previous,
-  }))
+  await context.route('**/dist/atomic-previous.js', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/javascript',
+      body: previous,
+    }),
+  )
   async function open(url: string) {
     const page = await context.newPage()
     await page.goto('/demo/')
@@ -20,9 +26,14 @@ test('two distinct candidates preserve a same-protocol reservation through updat
       const api = await import(moduleUrl)
       w.calls = 0
       w.task = api.createTabInterval({
-        name: 'atomic-upgrade-review', interval: 180_000,
-        atomicReservation: true, releaseOnFreeze: false,
-        key: () => 'guest', run: () => { w.calls++ },
+        name: 'atomic-upgrade-review',
+        interval: 180_000,
+        atomicReservation: true,
+        releaseOnFreeze: false,
+        key: () => 'guest',
+        run: () => {
+          w.calls++
+        },
       })
       w.task.start()
     }, url)

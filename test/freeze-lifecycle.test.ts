@@ -209,7 +209,13 @@ test('atomic opt-in: proven unsent claim can be released by the current leader a
   const world = createWorld({ storageLag: 500 })
   let token = ''
   const log = createLog()
-  const a = openTask(world, log, { releaseOnFreeze: true, atomicReservation: true, run: (claim?: string) => { token = claim || '' } })
+  const a = openTask(world, log, {
+    releaseOnFreeze: true,
+    atomicReservation: true,
+    run: (claim?: string) => {
+      token = claim || ''
+    },
+  })
   await world.advance(10)
   expect(token).not.toBe('')
   const b = openTask(world, log, { releaseOnFreeze: true, atomicReservation: true })
@@ -243,7 +249,14 @@ test('atomic opt-in does not retry an unknown outcome without a proven-unsent re
   const world = createWorld({ storageLag: 500 })
   let first = 0
   const log = createLog()
-  const a = openTask(world, log, { releaseOnFreeze: true, atomicReservation: true, run: () => { first++; return Promise.reject(new Error('unknown')) } })
+  const a = openTask(world, log, {
+    releaseOnFreeze: true,
+    atomicReservation: true,
+    run: () => {
+      first++
+      return Promise.reject(new Error('unknown'))
+    },
+  })
   await world.advance(10)
   const b = openTask(world, log, { releaseOnFreeze: true, atomicReservation: true })
   world.closeTab(a.tab)
@@ -258,7 +271,14 @@ for (const outcome of ['not-sent-proof-lost', 'sent-outcome-unknown'] as const) 
     const world = createWorld()
     let attempts = 0
     const log = createLog()
-    const a = openTask(world, log, { releaseOnFreeze: true, atomicReservation: true, run: () => { attempts++; return Promise.reject(new Error(outcome)) } })
+    const a = openTask(world, log, {
+      releaseOnFreeze: true,
+      atomicReservation: true,
+      run: () => {
+        attempts++
+        return Promise.reject(new Error(outcome))
+      },
+    })
     await world.advance(10)
     const b = openTask(world, log, { releaseOnFreeze: true, atomicReservation: true })
     await world.advance(10)
@@ -298,7 +318,13 @@ for (const outcome of ['not-sent-proof-lost', 'sent-outcome-unknown'] as const) 
     let attempts = 0
     const log = createLog()
     const options = { atomicReservation: true, releaseOnFreeze: false } as const
-    const a = openTask(world, log, { ...options, run: () => { attempts++; return Promise.reject(new Error(outcome)) } })
+    const a = openTask(world, log, {
+      ...options,
+      run: () => {
+        attempts++
+        return Promise.reject(new Error(outcome))
+      },
+    })
     await world.advance(10)
     const b = openTask(world, log, options)
     await world.advance(10)

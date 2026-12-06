@@ -11,9 +11,14 @@ test('same protocol reopen keeps reservation and avoids a second run', async ({ 
       const api = await import(url)
       w.calls = 0
       w.task = api.createTabInterval({
-        name: 'atomic-reopen-review', interval: 180_000,
-        atomicReservation: true, releaseOnFreeze: false,
-        key: () => 'guest', run: () => { w.calls++ },
+        name: 'atomic-reopen-review',
+        interval: 180_000,
+        atomicReservation: true,
+        releaseOnFreeze: false,
+        key: () => 'guest',
+        run: () => {
+          w.calls++
+        },
       })
       w.task.start()
     })
