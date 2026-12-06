@@ -4,7 +4,7 @@
 
 ## 实验契约
 
-- `atomicReservation` 与 `releaseOnFreeze` 是独立的显式选项，默认均关闭。前者仅在 Web Locks 可用且参与页面均使用同一预约协议时生效；lease、solo 或预约不可用时实验路径不执行任务。冻结让锁只在明确启用时生效。
+- `atomicReservation` 与 `releaseOnFreeze` 是独立的显式选项，默认均关闭。前者仅在 Web Locks 可用且参与页面均使用同一预约协议时生效；lease、solo 或预约不可用时实验路径不执行任务。早期实验在明确启用时允许冻结让锁；当前保守候选即使启用也不主动让锁，见[保守候选记录](conservative-freeze-review.md)。
 - 实验路径在调用 `run(token)` 前，通过 IndexedDB 原子预约。`releaseKnownUnsent(token, identity)` 只按当前任务名、令牌和身份匹配删除当前预约；调用方须独立证明原生发送尚未调用。通用异常、拒绝或回执未知不构成该证明。
 - 证明缺失或结果未知时保留预约，调度可在下一个自然周期再尝试；这不是远端执行成功或精确一次保证。已在途请求与身份切换可重叠。
 - 保留原有 `${name}:last` 的 `{at,id}` 格式；新实验数据库为 `tab-leader-atomic-v1-isolated`、表 `reservations`，键为任务名，值为 `{at,id,token}`。这均是待审实验设计，不是已批准的公开协议。数据库升级、清理、故障和异常恢复仍需明确。
