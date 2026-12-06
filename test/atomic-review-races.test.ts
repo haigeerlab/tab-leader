@@ -33,6 +33,36 @@ test('a delayed claim from an old term must not stall a page that became leader 
   expect(log.runs).toHaveLength(1)
 })
 
+test('a successful late claim is released with its assigned token before the new term retries', async () => {
+  const world = createWorld()
+  const tab = world.openTab()
+  const original = tab.env.atomicLab!
+  let finish!: () => Promise<void>
+  let calls = 0
+  tab.env.atomicLab = {
+    ...original,
+    claim(...args) {
+      calls++
+      if (calls === 1)
+        return new Promise<string | false>((resolve) => {
+          finish = async () => resolve(await original.claim(...args))
+        })
+      return original.claim(...args)
+    },
+  }
+  const log = createLog()
+  const a = openTask(world, log, { atomicReservation: true, releaseOnFreeze: true }, tab)
+  await world.advance(20)
+  tab.document!.dispatch('freeze')
+  await world.advance(20)
+  tab.document!.dispatch('resume')
+  await world.advance(20)
+  expect(a.task.isLeader).toBe(true)
+  await finish()
+  await world.advance(2_100)
+  expect(log.runs).toHaveLength(1)
+})
+
 test('an old claim completing during stolen-lock settling does not cancel the settling timer', async () => {
   const world = createWorld()
   const tab = world.openTab()
