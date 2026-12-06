@@ -78,7 +78,7 @@ When `canRun` returns `false`, the tick does nothing at all (the run record is n
 
 When atomic reservations or this option are enabled, a frozen waiting page attempts to cancel its ungranted lock request and rejoin after resuming. It may still block others if cancellation is unavailable, the callback does not run, or the lock has already been granted.
 
-Controlled atomic reservations are a [proposal under review](spec/interval-atomic-reservation.md), disabled by default and not yet released. Older pages or sending paths outside continuous control can still duplicate work; disabling freeze release alone does not prevent this.
+The controlled atomic reservation contract for 0.4.0 is confirmed and disabled by default. Enable it only when all same-name participants and sending paths are continuously controlled. Older pages or uncontrolled sending paths can still duplicate work; disabling freeze release alone does not prevent this. See the [API reference](docs/guide/api.md).
 
 See the [API reference](docs/guide/api.md) for every option and the [recipes](docs/guide/recipes.md) for more usage.
 

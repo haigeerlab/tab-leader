@@ -130,7 +130,7 @@ const leader = createTabLeader({ name: 'my-app:socket', ...fastTakeover, onLeade
 
 ## createTabInterval(options)
 
-只在 Leader 上运行、跨标签页限频的定时任务。共享记录传播延迟及旧版本混开可能导致重复；网络发送与服务端效果也不能由运行记录保证。受控原子预约的候选契约见 [待审草案](../../spec/interval-atomic-reservation.md)，尚未发布。
+只在 Leader 上运行、跨标签页限频的定时任务。共享记录传播延迟及旧版本混开可能导致重复；网络发送与服务端效果也不能由运行记录保证。0.4.0 的受控预约契约已确认，版本尚未发布。
 
 ```ts
 const task = createTabInterval({
@@ -152,16 +152,17 @@ task.check()
 | 选项 | 类型 | 说明 |
 |---|---|---|
 | `interval` | `number`（毫秒） | 两次运行的最小间隔，严格判断，差 1 毫秒也不运行 |
-| `run` | `() => unknown` | 要做的事。返回值被忽略；同步抛错和 Promise 拒绝都被吞掉，不重试 |
+| `run` | `(claimToken?: string) => unknown` | 要做的事。启用原子预约时收到尝试令牌，否则不传令牌；返回值被忽略，同步抛错和 Promise 拒绝都被吞掉，不重试 |
 | `key` | `() => string` | 可选。运行上下文的标识，和上次运行时不同就立即运行。抛错时沿用上次的值，不会因此触发运行 |
 | `canRun` | `() => boolean` | 可选（0.2.0 起）。本页现在能不能运行。每次检查时、读上次运行记录之前调用；只有返回 `false` 才跳过：本轮不读写记录、不调用 `key` 和 `run`，**1 秒后**再检查（固定间隔，不可配置）。**抛错按 `true` 处理**，照常运行，与 `key` 抛错时不运行相反 |
 | `releaseOnFreeze` | `boolean` | 保留选项，默认 `false`；当前无法验证所有同名页面持续参与预约，因此设为 `true` 也不因冻结主动让锁。普通关闭仍可按原选主机制接棒。 |
+| `atomicReservation` | `boolean` | 默认 `false`；仅适用于持续受控且都参与同一预约协议的同名页面。在 Web Locks 或 IndexedDB 预约不可用时不执行该任务。 |
 
 当前没有可验证的全员持续参与协议，不启用冻结快速让锁；单页配置或瞬时参与者快照都不能证明后来页面也受控。共享 last 仅记录运行尝试，不代表网络请求成功；在途请求及跨进程传播可能重叠，严格去重需服务端支持。
 
 显式开启 `atomicReservation` 或 `releaseOnFreeze` 时，Web Locks 下已排队的等待页收到冻结事件会尝试取消待锁并在恢复后重排，不影响持锁主。取消能力不可用、冻结回调未运行或锁已授予但回调尚未执行时，等待页仍可能阻塞后续页面；两个选项均关闭时不改变原有行为。
 
-受控预约仍是[待审草案](../../spec/interval-atomic-reservation.md)。类型候选保留旧 `TabInterval` 结构，`createTabInterval` 返回包含证明释放方法的扩展类型 `AtomicTabInterval`；该方法仅供经验证的未发送证明使用。
+受控预约保留旧 `TabInterval` 结构，`createTabInterval` 返回扩展类型 `AtomicTabInterval`。`releaseKnownUnsent(token, identity)` 仅供接入方可靠证明该尝试尚未调用原生发送时使用；库按任务、身份和令牌核对，不验证证明来源。已发送或结果未知不能据失败或超时释放。数据库异常可能拒绝 Promise，调用方须处理。
 
 `canRun` 的几点说明：
 
