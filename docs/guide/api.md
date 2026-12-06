@@ -147,7 +147,7 @@ task.check()
 
 ### 选项
 
-除了下面五项，其余与 `createTabLeader` 相同（不含 `onLeader`、`onFollower`）。
+除了下面六项，其余与 `createTabLeader` 相同（不含 `onLeader`、`onFollower`）。
 
 | 选项 | 类型 | 说明 |
 |---|---|---|
