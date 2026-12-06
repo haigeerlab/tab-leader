@@ -81,7 +81,7 @@ export interface TabLeader {
 }
 
 export interface TabIntervalOptions extends Omit<TabLeaderOptions, 'onLeader' | 'onFollower'> {
-  /** Experimental: suspend this interval when a native page freeze event is delivered. */
+  /** Reserved: freeze handoff is disabled until peer admission can be verified. */
   releaseOnFreeze?: boolean
   /** Experimental: require a participating shared atomic reservation. */
   atomicReservation?: boolean

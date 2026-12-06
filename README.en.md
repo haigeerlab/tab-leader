@@ -74,7 +74,7 @@ task.check()   // check now (runs only if due or the key changed; never forces a
 
 When `canRun` returns `false`, the tick does nothing at all (the run record is neither read nor written, nothing runs) and it asks again after 1 second; once it allows, the usual rules apply. Note that the two handle errors in opposite ways: a throwing `canRun` counts as `true` (the task runs as usual), while a throwing `key` never triggers a run.
 
-The optional `releaseOnFreeze: true` pauses a Web Locks interval and releases its lock when this page receives a native `freeze` event; it requeues on resume. It is off by default, and hiding alone does not trigger it. Events are not guaranteed, an uncancellable queued request can block others, and lease and solo modes are unchanged. It does not guarantee a fixed takeover time or exactly-once execution. See the [API reference](docs/guide/api.md).
+`releaseOnFreeze` is reserved: because continuous participation of all same-name pages cannot currently be verified, a freeze does not trigger early lock release. Election after an ordinary page close remains unchanged; no fixed freeze takeover time is guaranteed. See the [API reference](docs/guide/api.md).
 
 Controlled atomic reservations are a [proposal under review](spec/interval-atomic-reservation.md), disabled by default and not yet released. Older pages or sending paths outside continuous control can still duplicate work; disabling freeze release alone does not prevent this.
 

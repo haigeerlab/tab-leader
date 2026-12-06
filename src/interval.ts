@@ -32,7 +32,9 @@ export function createTabInterval(options: TabIntervalOptions): AtomicTabInterva
   const atomicOwner = Math.random().toString(36).slice(2)
 
   const core = createCore(options, {
-    releaseOnFreeze: options.releaseOnFreeze === true,
+    // No available capability proves that every present and future peer participates.
+    // Keep freeze handoff disabled until an end-to-end admission protocol is verified.
+    releaseOnFreeze: false,
     onLeader() {
       term++
       if (!core.tookOver) return tick()
