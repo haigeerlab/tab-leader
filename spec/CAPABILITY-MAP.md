@@ -19,6 +19,8 @@
 | request-leadership | createTabLeader 新增公开方法 requestLeadership()：非 Leader 主动抢主（locks 档 steal 抢锁、lease 档覆盖租约，旧 Leader 让出并收到 onFollower）；文档补「快速接管」推荐参数与节流说明；随 0.3.0 发布。 | tab-leader |
 | interval-freeze-release | 定时任务可选在原生冻结时释放 Web Lock，恢复后重新排队 | tab-leader |
 
+0.4.0 待审修订：沿用 `interval-freeze-release` 模块，冻结持锁主不主动让锁；纳入受控预约和等待页撤队，具体见[模块 Spec](interval-freeze-release.md)。上表保留原批准责任作为历史基线，本修订尚待审阅。
+
 Build order: tab-leader → interval-can-run → request-leadership → interval-freeze-release
 
 <!-- Spec Guard 按严格串行推进。为兼容上游格式，逗号分组会按左到右顺序展开为单模块步骤，不代表并行授权。 -->
