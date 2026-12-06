@@ -130,7 +130,7 @@ const leader = createTabLeader({ name: 'my-app:socket', ...fastTakeover, onLeade
 
 ## createTabInterval(options)
 
-只在 Leader 上运行、跨标签页限频的定时任务：**整个浏览器里每 `interval` 毫秒最多运行一次**，刷新页面、换 Leader 都不会打破间隔。
+只在 Leader 上运行、跨标签页限频的定时任务。共享记录传播延迟及旧版本混开可能导致重复；网络发送与服务端效果也不能由运行记录保证。受控原子预约的候选契约见 [待审草案](../../spec/interval-atomic-reservation.md)，尚未发布。
 
 ```ts
 const task = createTabInterval({

@@ -76,6 +76,8 @@ task.check()   // 立即检查一次（到期或 key 变了才运行，不强制
 
 可选 `releaseOnFreeze: true` 让 Web Locks 档在本页收到原生 `freeze` 时暂停并释放原锁，恢复时重新排队；默认关闭，仅隐藏不触发。事件不保证派发，等待请求无法取消时可能阻塞；lease 和 solo 不改变，不能保证固定接管时间或绝对一次。详见 [API 参考](docs/guide/api.md)。
 
+受控原子预约是[待审候选](spec/interval-atomic-reservation.md)，默认关闭，尚未发布。未升级页面或未持续受控的发送路径可能重复，不能仅靠关闭冻结让锁保证防重。
+
 完整参数见 [API 参考](docs/guide/api.md)，更多用法见[场景示例](docs/guide/recipes.md)。
 
 ## 工作原理

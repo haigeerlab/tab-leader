@@ -76,6 +76,8 @@ When `canRun` returns `false`, the tick does nothing at all (the run record is n
 
 The optional `releaseOnFreeze: true` pauses a Web Locks interval and releases its lock when this page receives a native `freeze` event; it requeues on resume. It is off by default, and hiding alone does not trigger it. Events are not guaranteed, an uncancellable queued request can block others, and lease and solo modes are unchanged. It does not guarantee a fixed takeover time or exactly-once execution. See the [API reference](docs/guide/api.md).
 
+Controlled atomic reservations are a [proposal under review](spec/interval-atomic-reservation.md), disabled by default and not yet released. Older pages or sending paths outside continuous control can still duplicate work; disabling freeze release alone does not prevent this.
+
 See the [API reference](docs/guide/api.md) for every option and the [recipes](docs/guide/recipes.md) for more usage.
 
 ## How it works
