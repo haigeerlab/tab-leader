@@ -1,10 +1,11 @@
 import js from '@eslint/js'
 import compat from 'eslint-plugin-compat'
+import { defineConfig } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
-export default tseslint.config(
-  { ignores: ['dist/', 'coverage/', 'node_modules/', 'test-results/', 'playwright-report/'] },
+export default defineConfig(
+  { ignores: ['dist/', 'coverage/', 'node_modules/', 'test-results/', 'playwright-report/', '.vitest/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

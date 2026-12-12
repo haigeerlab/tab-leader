@@ -1,6 +1,8 @@
 node_modules/
 dist/
 coverage/
+.vitest/
+.pnpm-store/
 *.tgz
 test-results/
 playwright-report/
