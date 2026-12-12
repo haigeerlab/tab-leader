@@ -2,6 +2,14 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。0.x 期间次版本号可能包含破坏性变更，会在对应版本下单独标出，见[发布策略](docs/release.md)。
 
+## [0.4.1] - 2026-12-12
+
+试用版，发布至 npm `next` 标签，不移动 `latest`。运行时代码与公开契约相对 0.4.0 无变更。
+
+### 维护
+
+- 收口 0.4.0 测试门禁与文档台账，启用 GitHub Actions npm OIDC Trusted Publishing 发布流程与构建来源证明（Provenance）。
+
 ## [0.4.0] - 2026-12-07
 
 试用版，已发布至 npm `next` 标签，不移动 `latest`。
