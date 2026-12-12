@@ -1,6 +1,6 @@
 # API 参考
 
-> 对应版本：0.3.0。本文按 `src/types.ts` 的类型定义写成，两者不一致时以类型定义为准，并修正本文。
+> 对应版本：0.4.0。本文按 `src/types.ts` 的类型定义写成，两者不一致时以类型定义为准，并修正本文。
 > 行为细节的唯一事实源是需求文档 [spec/tab-leader.md](../../spec/tab-leader.md)。
 
 ```ts
@@ -12,7 +12,7 @@ import { createTabLeader, createTabInterval } from 'tab-leader'
 ```ts
 import type {
   TabLeader, TabLeaderOptions, TabLeaderStrategy, TabLeaderMode,
-  TabInterval, TabIntervalOptions,
+  TabInterval, AtomicTabInterval, TabIntervalOptions,
   TabLeaderEnv, TabLeaderLockManager, // 仅测试注入环境时用到
 } from 'tab-leader'
 ```
@@ -130,7 +130,7 @@ const leader = createTabLeader({ name: 'my-app:socket', ...fastTakeover, onLeade
 
 ## createTabInterval(options)
 
-只在 Leader 上运行、跨标签页限频的定时任务。共享记录传播延迟及旧版本混开可能导致重复；网络发送与服务端效果也不能由运行记录保证。0.4.0 的受控预约契约已确认，版本尚未发布。
+只在 Leader 上运行、跨标签页限频的定时任务。共享记录传播延迟及旧版本混开可能导致重复；网络发送与服务端效果也不能由运行记录保证。受控原子预约契约已随 0.4.0（`next`）提供。
 
 ```ts
 const task = createTabInterval({
@@ -173,12 +173,13 @@ task.check()
 
 Web Locks 档的新 Leader 如果是**抢锁接手**的（原 Leader 被判定停摆），先等 **1 秒**再检查是否到期（固定间隔，不可配置），这 1 秒内 `check()`、切回前台也不运行。原因是原 Leader 可能就在同一时刻运行过，它写下的上次运行记录要过几毫秒才能被别的标签页读到。原 Leader 关闭、让出后的正常交接不等。这 1 秒只作用于 `createTabInterval`：`createTabLeader` 无论是停摆接管还是调用 `requestLeadership()` 抢主，当选后都立即调用 `onLeader`，不等。
 
-### 返回值 `TabInterval`
+### 返回值 `AtomicTabInterval`（扩展 `TabInterval`）
 
 | 成员 | 说明 |
 |---|---|
 | `start()` | 开始参选 |
 | `check()` | 立即检查一次：是 Leader 且（到期或 `key` 变了）才运行。**不强制运行** |
+| `releaseKnownUnsent(claimToken, identity)` | 0.4.0 起。仅当开启 `atomicReservation` 且接入方能可靠证明该尝试尚未调用原生发送时用于提前释放原子预约，返回 `Promise<boolean>` |
 | `destroy()` | 停止 |
 | `isLeader`、`mode` | 同 `TabLeader` |
 
