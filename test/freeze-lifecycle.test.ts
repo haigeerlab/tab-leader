@@ -3,7 +3,7 @@ import { createLog, openTask } from './interval-helpers'
 import { createWorld } from './world'
 
 describe('interval freeze opt-in', () => {
-  test('native freeze releases leader and a waiting page takes over without steal', async () => {
+  test('releaseOnFreeze opt-in keeps healthy holder on freeze and hands off on close', async () => {
     const world = createWorld()
     const log = createLog()
     const a = openTask(world, log, { releaseOnFreeze: true })
@@ -13,14 +13,19 @@ describe('interval freeze opt-in', () => {
     a.tab.document.dispatch('freeze')
     world.freeze(a.tab)
     await world.advance(20)
-    expect(a.task.isLeader).toBe(false)
-    expect(b.task.isLeader).toBe(true)
+    expect(a.task.isLeader).toBe(true)
+    expect(b.task.isLeader).toBe(false)
     expect(log.times()).toHaveLength(1)
     world.unfreeze(a.tab)
     a.tab.document.dispatch('resume')
     await world.advance(20)
-    expect(b.task.isLeader).toBe(true)
+    expect(a.task.isLeader).toBe(true)
+    expect(b.task.isLeader).toBe(false)
+    expect(log.times()).toHaveLength(1)
+    world.closeTab(a.tab)
+    await world.advance(20)
     expect(a.task.isLeader).toBe(false)
+    expect(b.task.isLeader).toBe(true)
     expect(log.times()).toHaveLength(1)
   })
   test('hidden or freeze event without opt-in does not release healthy holder', async () => {
@@ -70,7 +75,7 @@ describe('interval freeze opt-in', () => {
   })
 })
 
-test('a frozen waiting page must not block an active page after the holder freezes', async () => {
+test('a frozen waiting page must not block an active page after the holder closes', async () => {
   const world = createWorld()
   const log = createLog()
   const a = openTask(world, log, { releaseOnFreeze: true })
@@ -80,8 +85,7 @@ test('a frozen waiting page must not block an active page after the holder freez
   expect(a.task.isLeader).toBe(true)
   b.tab.document.dispatch('freeze')
   world.freeze(b.tab)
-  a.tab.document.dispatch('freeze')
-  world.freeze(a.tab)
+  world.closeTab(a.tab)
   await world.advance(100)
   expect(c.task.isLeader).toBe(true)
   expect(log.times()).toHaveLength(1)
@@ -142,8 +146,7 @@ test('an in-flight failed run is an attempt, not an immediate retry on handoff',
   })
   await world.advance(10)
   expect(firstCalls).toBe(1)
-  a.tab.document.dispatch('freeze')
-  world.freeze(a.tab)
+  world.closeTab(a.tab)
   failFirst(new Error('network failed'))
   await world.advance(1000)
   expect(b.task.isLeader).toBe(true)
@@ -152,7 +155,7 @@ test('an in-flight failed run is an attempt, not an immediate retry on handoff',
   expect(secondCalls).toBe(1)
 })
 
-test('delayed cross-page last propagation does not cause a duplicate after freeze release', async () => {
+test('freeze with releaseOnFreeze opt-in does not trigger early handoff or duplicate under delayed propagation', async () => {
   const world = createWorld({ storageLag: 500 })
   const log = createLog()
   const a = openTask(world, log, { releaseOnFreeze: true })
@@ -162,7 +165,8 @@ test('delayed cross-page last propagation does not cause a duplicate after freez
   a.tab.document.dispatch('freeze')
   world.freeze(a.tab)
   await world.advance(100)
-  expect(b.task.isLeader).toBe(true)
+  expect(a.task.isLeader).toBe(true)
+  expect(b.task.isLeader).toBe(false)
   expect(log.runs).toHaveLength(1)
 })
 
@@ -185,8 +189,7 @@ test('an old in-flight run may coexist with a new identity after handoff', async
   })
   await world.advance(10)
   b.identity = 'user'
-  a.tab.document.dispatch('freeze')
-  world.freeze(a.tab)
+  world.closeTab(a.tab)
   await world.advance(100)
   expect(oldPending).toBe(true)
   expect(newCalls).toBe(1)
@@ -238,8 +241,7 @@ test('atomic opt-in handles 1500ms last propagation without waiting', async () =
   const b = openTask(world, log, { releaseOnFreeze: true, atomicReservation: true })
   await world.advance(10)
   expect(log.runs).toHaveLength(1)
-  a.tab.document.dispatch('freeze')
-  world.freeze(a.tab)
+  world.closeTab(a.tab)
   await world.advance(100)
   expect(b.task.isLeader).toBe(true)
   expect(log.runs).toHaveLength(1)
