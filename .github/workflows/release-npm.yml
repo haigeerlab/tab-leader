@@ -151,12 +151,21 @@ jobs:
         run: |
           set -euo pipefail
           npm publish "./release-tarball/tab-leader-${TARGET_VERSION}.tgz" --access public --tag "${DIST_TAG}" --provenance
-      - name: Verify published package on registry
+      - name: Verify published package on registry (poll up to 5 minutes)
         env:
           TARGET_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          npm view "tab-leader@${TARGET_VERSION}" version dist-tags dependencies --json
+          for i in $(seq 1 30); do
+            if out="$(npm view "tab-leader@${TARGET_VERSION}" version dist-tags dependencies dist.attestations --json 2>/dev/null)" && [ -n "$out" ]; then
+              printf '%s\n' "$out"
+              exit 0
+            fi
+            echo "Waiting for tab-leader@${TARGET_VERSION} visibility on npm registry ($i/30)..."
+            sleep 10
+          done
+          echo "Timed out waiting for tab-leader@${TARGET_VERSION} on npm registry" >&2
+          exit 1
 
   promote-latest:
     name: Promote dist-tag to latest (OIDC)
@@ -195,11 +204,27 @@ jobs:
               throw new Error("npm >= 11.21.0 required for OIDC dist-tag, got " + v.join("."));
             }
           '
-      - name: Add latest dist-tag
+      - name: Add latest dist-tag and verify (poll up to 3 minutes)
         env:
           TARGET_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           npm view "tab-leader@${TARGET_VERSION}" version
           npm dist-tag add "tab-leader@${TARGET_VERSION}" latest
-          npm view tab-leader dist-tags --json
+          for i in $(seq 1 18); do
+            tags="$(npm view tab-leader dist-tags --json 2>/dev/null || true)"
+            if printf '%s' "$tags" | node -e '
+              const fs = require("node:fs");
+              const raw = fs.readFileSync(0, "utf8").trim();
+              if (!raw) process.exit(1);
+              const parsed = JSON.parse(raw);
+              process.exit(parsed.latest === process.env.TARGET_VERSION ? 0 : 1);
+            '; then
+              printf '%s\n' "$tags"
+              exit 0
+            fi
+            echo "Waiting for latest=${TARGET_VERSION} visibility on npm registry ($i/18)..."
+            sleep 10
+          done
+          echo "Timed out waiting for latest=${TARGET_VERSION} on npm registry" >&2
+          exit 1
