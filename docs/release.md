@@ -59,6 +59,7 @@
 
 | 版本 | 标签 | 日期 | 说明 |
 |---|---|---|---|
+| 0.4.1 | `next` | 2026-12-12 | 运行时代码与公开契约相对 0.4.0 无变更；收口测试门禁与文档，首次通过 GitHub Actions npm OIDC（Provenance）发布至 `next`，不移动 `latest` |
 | 0.4.0 | `next` | 2026-12-07 | `releaseOnFreeze` 调整为保留选项（普通关页接棒，不因冻结提前让锁）；新增默认关闭的受控原子预约接口 `atomicReservation` 与 `releaseKnownUnsent`。不移动 `latest` |
 | 0.3.1 | `next` | 2026-12-01 | 修复全部后台强力节流时的租约选主停摆和间隔任务重复执行。V1～V3 已通过；首个接入方本地测试和 Safari、iOS 补测结果见[兼容性文档](compatibility.md) 3.2、3.3 节。接入方首次热身消息缺失的原因尚未确认，后续两版本对照未复现；Safari 13.1 真实进程冻结未测，iOS 12.4 与 Safari 13.1 第 9、10 步仍延后补测。不移动 `latest` |
 | 0.3.0 | `next` | 2026-11-25 | 新增 `createTabLeader` 的公开方法 `requestLeadership()`（主动抢主）和 API 参考的「快速接管」一节。**改了选主逻辑**：V1～V3 在本仓库完成；V5 已在 Safari 13.1 `lease` 档重测，1～8 步与新增的第 11 步通过（结果见[兼容性文档](compatibility.md) 3.2 节，第 9、10 步仍延后补测）；**V4 未做**，经仓库所有者决定直接发 `next`，首个接入方接入 0.3.0 后的提测回归代替这次 V4。不移动 `latest` |
