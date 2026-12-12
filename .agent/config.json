@@ -6,5 +6,5 @@
     "preset": "autopilot",
     "release": "human"
   },
-  "workflow": "strict"
+  "workflow": "lite"
 }
