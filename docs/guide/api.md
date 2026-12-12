@@ -1,6 +1,6 @@
 # API 参考
 
-> 对应版本：0.4.0。本文按 `src/types.ts` 的类型定义写成，两者不一致时以类型定义为准，并修正本文。
+> 对应版本：0.4.x。本文按 `src/types.ts` 的类型定义写成，两者不一致时以类型定义为准，并修正本文。
 > 行为细节的唯一事实源是需求文档 [spec/tab-leader.md](../../spec/tab-leader.md)。
 
 ```ts
@@ -12,7 +12,7 @@ import { createTabLeader, createTabInterval } from 'tab-leader'
 ```ts
 import type {
   TabLeader, TabLeaderOptions, TabLeaderStrategy, TabLeaderMode,
-  TabInterval, AtomicTabInterval, TabIntervalOptions,
+  TabInterval, TabIntervalOptions,
   TabLeaderEnv, TabLeaderLockManager, // 仅测试注入环境时用到
 } from 'tab-leader'
 ```
@@ -130,7 +130,7 @@ const leader = createTabLeader({ name: 'my-app:socket', ...fastTakeover, onLeade
 
 ## createTabInterval(options)
 
-只在 Leader 上运行、跨标签页限频的定时任务。共享记录传播延迟及旧版本混开可能导致重复；网络发送与服务端效果也不能由运行记录保证。受控原子预约契约已随 0.4.0（`next`）提供。
+只在 Leader 上运行、跨标签页限频的定时任务。共享记录传播延迟及旧版本混开可能导致重复；网络发送与服务端效果也不能由运行记录保证，严格去重需服务端幂等支持。
 
 ```ts
 const task = createTabInterval({
@@ -147,22 +147,15 @@ task.check()
 
 ### 选项
 
-除了下面六项，其余与 `createTabLeader` 相同（不含 `onLeader`、`onFollower`）。
+除了下面五项，其余与 `createTabLeader` 相同（不含 `onLeader`、`onFollower`）。
 
 | 选项 | 类型 | 说明 |
 |---|---|---|
 | `interval` | `number`（毫秒） | 两次运行的最小间隔，严格判断，差 1 毫秒也不运行 |
-| `run` | `(claimToken?: string) => unknown` | 要做的事。启用原子预约时收到尝试令牌，否则不传令牌；返回值被忽略，同步抛错和 Promise 拒绝都被吞掉，不重试 |
+| `run` | `() => unknown` | 要做的事。返回值被忽略，同步抛错和 Promise 拒绝都被吞掉，不重试 |
 | `key` | `() => string` | 可选。运行上下文的标识，和上次运行时不同就立即运行。抛错时沿用上次的值，不会因此触发运行 |
 | `canRun` | `() => boolean` | 可选（0.2.0 起）。本页现在能不能运行。每次检查时、读上次运行记录之前调用；只有返回 `false` 才跳过：本轮不读写记录、不调用 `key` 和 `run`，**1 秒后**再检查（固定间隔，不可配置）。**抛错按 `true` 处理**，照常运行，与 `key` 抛错时不运行相反 |
-| `releaseOnFreeze` | `boolean` | 保留选项，默认 `false`；当前无法验证所有同名页面持续参与预约，因此设为 `true` 也不因冻结主动让锁。普通关闭仍可按原选主机制接棒。 |
-| `atomicReservation` | `boolean` | 默认 `false`；仅适用于持续受控且都参与同一预约协议的同名页面。在 Web Locks 或 IndexedDB 预约不可用时不执行该任务。 |
-
-当前没有可验证的全员持续参与协议，不启用冻结快速让锁；单页配置或瞬时参与者快照都不能证明后来页面也受控。共享 last 仅记录运行尝试，不代表网络请求成功；在途请求及跨进程传播可能重叠，严格去重需服务端支持。
-
-显式开启 `atomicReservation` 或 `releaseOnFreeze` 时，Web Locks 下已排队的等待页收到冻结事件会尝试取消待锁并在恢复后重排，不影响持锁主。取消能力不可用、冻结回调未运行或锁已授予但回调尚未执行时，等待页仍可能阻塞后续页面；两个选项均关闭时不改变原有行为。
-
-受控预约保留旧 `TabInterval` 结构，`createTabInterval` 返回扩展类型 `AtomicTabInterval`。`releaseKnownUnsent(token, identity)` 仅供接入方可靠证明该尝试尚未调用原生发送时使用；库按任务、身份和令牌核对，不验证证明来源。已发送或结果未知不能据失败或超时释放。数据库异常可能拒绝 Promise，调用方须处理。
+| `releaseOnFreeze` | `boolean` | 默认 `false`；当前无法验证所有同名页面持续参与，因此持锁页冻结时不主动让锁。设为 `true` 时，Web Locks 下已排队的等待页收到冻结事件会尝试取消待锁并在恢复后重排；取消能力不可用、冻结回调未运行或锁已授予但回调尚未执行时，等待页仍可能阻塞后续页面。普通关闭仍可按原选主机制接棒。 |
 
 `canRun` 的几点说明：
 
@@ -173,13 +166,12 @@ task.check()
 
 Web Locks 档的新 Leader 如果是**抢锁接手**的（原 Leader 被判定停摆），先等 **1 秒**再检查是否到期（固定间隔，不可配置），这 1 秒内 `check()`、切回前台也不运行。原因是原 Leader 可能就在同一时刻运行过，它写下的上次运行记录要过几毫秒才能被别的标签页读到。原 Leader 关闭、让出后的正常交接不等。这 1 秒只作用于 `createTabInterval`：`createTabLeader` 无论是停摆接管还是调用 `requestLeadership()` 抢主，当选后都立即调用 `onLeader`，不等。
 
-### 返回值 `AtomicTabInterval`（扩展 `TabInterval`）
+### 返回值 `TabInterval`
 
 | 成员 | 说明 |
 |---|---|
 | `start()` | 开始参选 |
 | `check()` | 立即检查一次：是 Leader 且（到期或 `key` 变了）才运行。**不强制运行** |
-| `releaseKnownUnsent(claimToken, identity)` | 0.4.0 起。仅当开启 `atomicReservation` 且接入方能可靠证明该尝试尚未调用原生发送时用于提前释放原子预约，返回 `Promise<boolean>` |
 | `destroy()` | 停止 |
 | `isLeader`、`mode` | 同 `TabLeader` |
 

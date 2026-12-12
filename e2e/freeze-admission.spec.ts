@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 
-async function start(page: import('@playwright/test').Page, options: { atomicReservation: boolean }) {
+async function start(page: import('@playwright/test').Page, releaseOnFreeze: boolean) {
   await page.goto('/demo/')
-  await page.evaluate(async (opts) => {
+  await page.evaluate(async (opt) => {
     const w = window as any
     const url = '/dist/index.js'
     const api = await import(url)
@@ -14,25 +14,22 @@ async function start(page: import('@playwright/test').Page, options: { atomicRes
     w.task = api.createTabInterval({
       name: 'freeze-admission',
       interval: 180_000,
-      releaseOnFreeze: true,
-      atomicReservation: opts.atomicReservation,
+      releaseOnFreeze: opt,
       key: () => 'guest',
       run: () => {
         w.calls++
       },
     })
     w.task.start()
-  }, options)
+  }, releaseOnFreeze)
 }
 
-test('unverified peers do not receive a freeze handoff; a normal close still hands off', async ({
-  context,
-}) => {
+test('a frozen leader does not hand off; a normal close still hands off', async ({ context }) => {
   const a = await context.newPage()
   const b = await context.newPage()
-  await start(a, { atomicReservation: true })
+  await start(a, true)
   await expect.poll(() => a.evaluate(() => (window as any).calls)).toBe(1)
-  await start(b, { atomicReservation: false })
+  await start(b, false)
   await a.evaluate(() => document.dispatchEvent(new Event('freeze')))
   await b.waitForTimeout(200)
   expect(await b.evaluate(() => (window as any).task.isLeader)).toBe(false)
@@ -49,9 +46,9 @@ test('native Chromium freeze does not hand off without peer admission proof', as
   test.skip(browserName !== 'chromium', 'Native lifecycle control requires Chromium CDP')
   const a = await context.newPage()
   const b = await context.newPage()
-  await start(a, { atomicReservation: true })
+  await start(a, true)
   await expect.poll(() => a.evaluate(() => (window as any).calls)).toBe(1)
-  await start(b, { atomicReservation: true })
+  await start(b, true)
   await b.bringToFront()
   test.skip(
     (await a.evaluate(() => document.visibilityState)) !== 'hidden',

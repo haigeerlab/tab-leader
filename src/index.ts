@@ -1,5 +1,4 @@
 export type {
-  AtomicTabInterval,
   TabInterval,
   TabIntervalOptions,
   TabLeader,

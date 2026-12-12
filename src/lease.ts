@@ -82,13 +82,14 @@ export function createLeaseDriver(core: Core): Driver {
   function loop(): void {
     const due = core.env.now() + core.settings.leaseRenewInterval
     core.later(() => {
+      const myGen = core.gen
       if (core.state === 'leader') {
-        if (!verify()) return
+        if (!verify(false)) return
         if (!writeLease()) return core.degrade()
       } else {
         tryAcquire(due)
       }
-      loop()
+      if (competing && myGen === core.gen) loop()
     }, core.settings.leaseRenewInterval)
   }
 
@@ -97,10 +98,11 @@ export function createLeaseDriver(core: Core): Driver {
    * A lease that expired while throttled timers kept us from renewing is still ours if nobody overwrote it:
    * renew it at once instead of stepping down (R11).
    */
-  function verify(): boolean {
+  function verify(renewStale = true): boolean {
     const current = leaseState()
     if (current === 'mine') return true
     if (current === 'stale') {
+      if (!renewStale) return true
       if (writeLease()) return true
       core.degrade()
       return false
@@ -112,10 +114,11 @@ export function createLeaseDriver(core: Core): Driver {
 
   return {
     join() {
+      const myGen = core.gen
       competing = true
       acquiring = false
       tryAcquire()
-      loop()
+      if (competing && myGen === core.gen) loop()
     },
     leave() {
       competing = false
@@ -124,13 +127,13 @@ export function createLeaseDriver(core: Core): Driver {
       const read = readJson(core.storage!, leaseKey)
       if (read.ok && isRecord(read.value) && read.value.tab === core.tabId) removeKey(core.storage!, leaseKey)
     },
-    verify,
+    verify: () => verify(),
     onActive() {
       if (core.state === 'leader') verify()
       else tryAcquire()
     },
     onStorage(key) {
-      if (key !== leaseKey || !competing) return
+      if ((key !== null && key !== leaseKey) || !competing) return
       if (core.state === 'leader') verify()
       else tryAcquire()
     },
