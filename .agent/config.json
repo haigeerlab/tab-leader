@@ -1,4 +1,10 @@
 {
   "version": 1,
-  "moduleConcurrency": "off"
+  "artifactLanguage": "zh-CN",
+  "moduleConcurrency": "off",
+  "takeover": {
+    "preset": "autopilot",
+    "release": "human"
+  },
+  "workflow": "strict"
 }
