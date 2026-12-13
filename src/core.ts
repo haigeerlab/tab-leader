@@ -15,7 +15,7 @@ export interface Driver {
   verify(): boolean
   /** Page came to the foreground. */
   onActive(): void
-  onStorage(key: string): void
+  onStorage(key: string | null): void
   /** Take leadership from whoever holds it (R17). Called only while competing (`core.state` is 'waiting'). */
   takeOver(): void
   /** How long to wait before competing again after `relinquish()`. */
@@ -99,15 +99,23 @@ function soloDriver(core: Core): Driver {
   }
 }
 
+function validPositiveNumber(value: number | undefined, fallback: number): number {
+  return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback
+}
+
+function validNonNegativeNumber(value: number | undefined, fallback: number): number {
+  return value !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback
+}
+
 export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle {
   const name = options.name
   const strategy = options.strategy || 'auto'
   const settings: Settings = {
-    leaseTtl: options.leaseTtl ?? DEFAULTS.leaseTtl,
-    leaseRenewInterval: options.leaseRenewInterval ?? DEFAULTS.leaseRenewInterval,
-    leaseConfirmDelay: options.leaseConfirmDelay ?? DEFAULTS.leaseConfirmDelay,
-    aliveInterval: options.aliveInterval ?? DEFAULTS.aliveInterval,
-    stallTimeout: options.stallTimeout ?? DEFAULTS.stallTimeout,
+    leaseTtl: validPositiveNumber(options.leaseTtl, DEFAULTS.leaseTtl),
+    leaseRenewInterval: validPositiveNumber(options.leaseRenewInterval, DEFAULTS.leaseRenewInterval),
+    leaseConfirmDelay: validNonNegativeNumber(options.leaseConfirmDelay, DEFAULTS.leaseConfirmDelay),
+    aliveInterval: validPositiveNumber(options.aliveInterval, DEFAULTS.aliveInterval),
+    stallTimeout: validPositiveNumber(options.stallTimeout, DEFAULTS.stallTimeout),
   }
 
   let env: TabLeaderEnv | null = null
@@ -183,6 +191,7 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
       return state
     },
     later(fn, ms) {
+      if (state === 'destroyed') return
       const myGen = gen
       const id = env!.setTimeout(() => {
         timers = timers.filter((t) => t !== id)
@@ -202,14 +211,17 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
     lose() {
       if (state !== 'leader' && state !== 'waiting') return
       bump()
-      notify(false)
+      const myGen = gen
+      state = 'waiting'
       driver!.leave()
-      join()
+      notify(false)
+      if (state === 'waiting' && gen === myGen) join()
     },
     degrade() {
       if (mode === 'solo' || state === 'destroyed' || state === 'suspended') return
       bump()
-      notify(false)
+      const myGen = gen
+      driver!.leave()
       if (mode === 'locks' && storage) {
         mode = 'lease'
         driver = createLeaseDriver(core)
@@ -217,7 +229,9 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
         mode = 'solo'
         driver = soloDriver(core)
       }
-      join()
+      state = 'waiting'
+      notify(false)
+      if (state === 'waiting' && gen === myGen) join()
     },
   }
 
@@ -236,9 +250,9 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
   function suspend(): void {
     if (state !== 'waiting' && state !== 'leader') return
     bump()
-    notify(false)
     driver!.leave()
     state = 'suspended'
+    notify(false)
   }
 
   function onActive(): void {
@@ -297,7 +311,7 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
     })
     listen('window', 'storage', (event) => {
       const key = (event as { key?: unknown } | undefined)?.key
-      if (typeof key === 'string' && (state === 'waiting' || state === 'leader')) {
+      if ((typeof key === 'string' || key === null) && (state === 'waiting' || state === 'leader')) {
         driver!.onStorage(key)
       }
     })
@@ -307,10 +321,12 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
   function relinquish(): void {
     if (state !== 'leader' || mode === 'solo') return
     bump()
-    notify(false)
+    const myGen = gen
+    const delay = driver!.rejoinDelay
     driver!.leave()
     state = 'waiting'
-    const delay = driver!.rejoinDelay
+    notify(false)
+    if (state !== 'waiting' || gen !== myGen) return
     if (delay > 0) core.later(() => join(), delay)
     else join()
   }
@@ -324,16 +340,17 @@ export function createCore(options: TabLeaderOptions, hooks: Hooks): CoreHandle 
   function destroy(): void {
     if (state === 'destroyed') return
     started = true
+    const wasActive = state === 'waiting' || state === 'leader'
+    state = 'destroyed'
     if (env) {
       bump()
-      notify(false)
-      if (driver && (state === 'waiting' || state === 'leader')) driver.leave()
       for (const l of listeners.splice(0)) {
         const t = l.target === 'window' ? env.window : env.document
         if (t) t.removeEventListener(l.type, l.fn)
       }
+      if (driver && wasActive) driver.leave()
+      notify(false)
     }
-    state = 'destroyed'
   }
 
   return {

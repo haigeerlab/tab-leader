@@ -180,8 +180,7 @@
         },
         onFollower() {
           log('onFollower')
-          // isLeader still reads true while onFollower runs; render once the step-down has finished.
-          setTimeout(render, 0)
+          render()
         },
       })
 

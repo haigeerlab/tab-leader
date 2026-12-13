@@ -15,11 +15,6 @@ export interface TabLeaderLockManager {
 
 /** Browser globals used by the library. Injected in tests; defaults to the real globals. */
 export interface TabLeaderEnv {
-  /** Isolated atomic coordination experiment; not part of the published contract. */
-  atomicLab?: {
-    claim(name: string, id: string, now: number, interval: number, token: string): Promise<string | false>
-    release(name: string, token: string, id?: string): Promise<boolean>
-  }
   window: {
     addEventListener(type: string, listener: (event: any) => void): void
     removeEventListener(type: string, listener: (event: any) => void): void
@@ -81,14 +76,12 @@ export interface TabLeader {
 }
 
 export interface TabIntervalOptions extends Omit<TabLeaderOptions, 'onLeader' | 'onFollower'> {
-  /** Reserved: freeze handoff is disabled until peer admission can be verified. */
+  /** When `true`, a frozen waiting page cancels its pending Web Lock request and rejoins on resume. */
   releaseOnFreeze?: boolean
-  /** Experimental: require a participating shared atomic reservation. */
-  atomicReservation?: boolean
   /** Minimum time between two runs across all tabs and reloads, in ms. */
   interval: number
   /** The work. Return value is ignored; sync throws and rejections are swallowed and not retried. */
-  run: (claimToken?: string) => unknown
+  run: () => unknown
   /** Optional context identity; a change triggers an immediate run. */
   key?: () => string
   /**
@@ -106,10 +99,4 @@ export interface TabInterval {
   destroy(): void
   readonly isLeader: boolean
   readonly mode: TabLeaderMode
-}
-
-/** A created interval also exposes the experimental explicit unsent-proof operation. */
-export interface AtomicTabInterval extends TabInterval {
-  /** Experimental: caller must prove this exact attempt never invoked its transport. */
-  releaseKnownUnsent(claimToken: string, identity: string): Promise<boolean>
 }

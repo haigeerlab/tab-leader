@@ -1,5 +1,4 @@
 import type { TabLeaderEnv, TabLeaderLockManager } from './types'
-import { createAtomicLab } from './atomic-lab'
 
 export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -17,7 +16,6 @@ export function browserEnv(): TabLeaderEnv | null {
     window: win,
     document: typeof document === 'undefined' ? null : document,
     navigator: typeof navigator === 'undefined' ? null : navigator,
-    atomicLab: createAtomicLab(),
     // A getter: reading window.localStorage itself can throw (privacy settings, some WebViews).
     get localStorage() {
       return win.localStorage

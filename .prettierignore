@@ -1,4 +1,7 @@
 dist/
 coverage/
+.vitest/
+test-results/
+playwright-report/
 pnpm-lock.yaml
 *.md

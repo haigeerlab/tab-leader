@@ -16,8 +16,7 @@ test('a frozen waiter withdraws before a healthy leader closes', async ({ contex
       w.task = api.createTabInterval({
         name: taskName,
         interval: 180_000,
-        atomicReservation: true,
-        releaseOnFreeze: false,
+        releaseOnFreeze: true,
         key: () => 'guest',
         run: () => {
           w.calls++

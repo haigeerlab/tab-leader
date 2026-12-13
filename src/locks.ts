@@ -1,5 +1,5 @@
 import type { Core, Driver } from './core'
-import { isRecord, readJson, writeJson } from './env'
+import { isRecord, readJson, removeKey, writeJson } from './env'
 
 interface Alive {
   tab: string
@@ -117,6 +117,15 @@ export function createLocksDriver(core: Core): Driver {
     request(true)
   }
 
+  function clearOwnAlive(): void {
+    const storage = core.storage
+    if (!storage || lastWrite === null) return
+    const read = readJson(storage, aliveKey)
+    const record = read.ok ? asAlive(read.value) : null
+    if (record && record.tab === core.tabId) removeKey(storage, aliveKey)
+    lastWrite = null
+  }
+
   return {
     join: () => request(false),
     leave() {
@@ -124,6 +133,7 @@ export function createLocksDriver(core: Core): Driver {
         pending.abort()
         pending = null
       }
+      clearOwnAlive()
       if (release) {
         release()
         release = null
