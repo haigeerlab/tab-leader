@@ -18,7 +18,7 @@
 
 ## 先问再做
 
-创建 GitHub 远端仓库、任何 `git push`、`npm publish`、打 `latest` 标签、重写 git 历史、改公开 API 或存储格式、新增运行时依赖。
+创建 GitHub 远端仓库、直推 `main`、强推（`--force`）或推 tag、`npm publish`、打 `latest` 标签、重写 git 历史、改公开 API 或存储格式、新增运行时依赖（`autopilot` 下允许自动推送普通功能分支并开 PR）。
 
 ## 命令
 
