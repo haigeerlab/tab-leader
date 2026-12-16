@@ -2,7 +2,7 @@
 
 English | [中文](README.md)
 
-> **Status: 0.4.x preview (npm `next` tag), not yet production-ready.** It will be marked production-ready after its first consumer's staging tests and two weeks in production; a few old versions such as iOS 12.4 are not tested yet. See [compatibility](docs/compatibility.md) and the [release policy](docs/release.md#验证阶段) (in Chinese).
+> **Status: 0.5.0 preview (npm `next` tag), not yet production-ready.** It will be marked production-ready after its first consumer's staging tests and two weeks in production; a few old versions such as iOS 12.4 are not tested yet. See [compatibility](docs/compatibility.md) and the [release policy](docs/release.md#验证阶段) (in Chinese).
 
 When a site is open in several tabs of the same browser, **let exactly one tab do a given job**; when that tab is closed, crashes, enters the back/forward cache or is frozen by the browser, **another tab takes over automatically**. Older browsers without Web Locks fall back step by step.
 
@@ -73,10 +73,6 @@ task.check()   // check now (runs only if due or the key changed; never forces a
 ```
 
 When `canRun` returns `false`, the tick does nothing at all (the run record is neither read nor written, nothing runs) and it asks again after 1 second; once it allows, the usual rules apply. Note that the two handle errors in opposite ways: a throwing `canRun` counts as `true` (the task runs as usual), while a throwing `key` never triggers a run.
-
-`releaseOnFreeze` defaults to `false`: because continuous participation of all same-name pages cannot currently be verified, a frozen leader does not proactively release the lock; election after ordinary page close or stalled-leader takeover remains unchanged, and no fixed freeze takeover time is guaranteed.
-
-When set to `true`, a frozen waiting page under Web Locks attempts to cancel its ungranted lock request and rejoin after resuming. It may still block others if cancellation is unavailable, the freeze callback does not run, or the lock has already been granted before the callback executes. See the [API reference](docs/guide/api.md).
 
 See the [API reference](docs/guide/api.md) for every option and the [recipes](docs/guide/recipes.md) for more usage.
 

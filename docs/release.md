@@ -59,6 +59,7 @@
 
 | 版本 | 标签 | 日期 | 说明 |
 |---|---|---|---|
+| 0.5.0 | `next` | 2026-12-16 | 破坏性清理：撤回 0.4.0 实验性 `atomicReservation`、`releaseKnownUnsent` 及保留选项 `releaseOnFreeze`（回归双层公开 API）；纳入状态机重入、边界缺陷修复及 CI/发布流水线加固。不移动 `latest` |
 | 0.4.1 | `next` | 2026-12-12 | 运行时代码与公开契约相对 0.4.0 无变更；收口测试门禁与文档，首次通过 GitHub Actions npm OIDC（Provenance）发布至 `next`，不移动 `latest` |
 | 0.4.0 | `next` | 2026-12-07 | `releaseOnFreeze` 调整为保留选项（普通关页接棒，不因冻结提前让锁）；新增默认关闭的受控原子预约接口 `atomicReservation` 与 `releaseKnownUnsent`。不移动 `latest` |
 | 0.3.1 | `next` | 2026-12-01 | 修复全部后台强力节流时的租约选主停摆和间隔任务重复执行。V1～V3 已通过；首个接入方本地测试和 Safari、iOS 补测结果见[兼容性文档](compatibility.md) 3.2、3.3 节。接入方首次热身消息缺失的原因尚未确认，后续两版本对照未复现；Safari 13.1 真实进程冻结未测，iOS 12.4 与 Safari 13.1 第 9、10 步仍延后补测。不移动 `latest` |

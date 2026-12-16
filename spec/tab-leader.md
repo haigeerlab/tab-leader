@@ -239,9 +239,7 @@ export interface TabLeaderEnv {
 - **I2** **间隔严格**：差 1 毫秒也不运行，没有容差；计时器提前触发只会重新安排。
 - **I3** tick 的触发时机：成为 Leader、计时器到期、切回前台（visibilitychange 变为 visible、focus、pageshow persisted）、`check()`。tick 是同步的，几个事件同时触发也只运行一次。
   - 例外：Web Locks 档以抢锁（`{ steal: true }`，R6 停摆接管或 R17 主动抢主）当选时，不在成为 Leader 时立即 tick，而是等 1 秒再 tick；这 1 秒内 `check()`、切回前台都不运行 tick（I7 的 `canRun()` 也不调用），期间失去 Leader、暂停或销毁则这次等待作废。原因是原 Leader 可能同时还在运行，它写的 `${name}:last` 要几毫秒才到达本页。普通排队当选、租约档、solo 档不等待；这条只作用于 `createTabInterval`，`createTabLeader` 的 `onLeader` 照常立即调用。
-- **I8** `releaseOnFreeze` 默认关闭；开启且当前使用 Web Locks 时，收到本页原生 `freeze` 就暂停、取消可取消的等待请求并释放已持锁；收到 `resume` 时按生命周期状态重新排队。`pagehide`／bfcache 以 R13 为准。`lease`、`solo` 和未收到事件保持原行为；signal 不可用或被拒绝时回退无 signal 的排队，不能保证冻结的队首及时退出。此项不改变共享记录格式，普通交接不适用偷锁的 1 秒稳定等待。详见 [冻结让锁模块](interval-freeze-release.md)。
-
-  **0.4.0+ 冻结策略说明**：持锁页冻结时不主动释放锁；开启 `releaseOnFreeze` 时，未获锁的冻结等待页尝试撤队并在恢复后重新排队。普通关页与 R6 停摆接管继续按原规则执行。实验性 `atomicReservation` 已从主包撤回，严格去重由业务服务端幂等保障。
+- **I8** （已于 0.5.0 撤回）原 0.4.0 拟议的 `releaseOnFreeze` 与实验性 `atomicReservation` 已全部从主包撤回；冻结接管统一遵循 R6 停摆接管与 R13 `pagehide`／bfcache 规则，严格去重由业务服务端幂等保障。历史设计仅归档于 [interval-freeze-release.md](interval-freeze-release.md)。
 
 - **I4** `run()` 同步抛错和返回的 Promise 拒绝都被吞掉，不重试，不影响下一个周期。
 - **I5** 「上次运行」记录：localStorage 可用就放在 localStorage；不可用，或运行中读写抛错、内容损坏时，退回本页内存里的记录，不会因为读不到而提前运行。
@@ -289,7 +287,7 @@ export interface TabLeaderEnv {
 各浏览器开始支持 Web Locks 的确切版本、每一行是「实测」还是「推断」，以[兼容性文档](../docs/compatibility.md)为准。
 
 - 产物语法为 ES2017：不出现 `?.`、`??`、对象展开／剩余、class 字段、可选 catch 绑定等更新的语法；上述浏览器都不需要 polyfill，接入方也不需要转译。
-- 运行时只用：`localStorage`、`navigator.locks`（可选）、`AbortController`（可选，用于冻结等待页撤队）、`addEventListener`、`setTimeout`、`Promise`、`JSON`、`Date.now`、`Math.random`。不用 `crypto`、`BroadcastChannel`、`indexedDB`。
+- 运行时只用：`localStorage`、`navigator.locks`（可选）、`addEventListener`、`setTimeout`、`Promise`、`JSON`、`Date.now`、`Math.random`。不用 `crypto`、`BroadcastChannel`、`AbortController`、`indexedDB`。
 - 服务端 import 安全：模块顶层只有函数和常量定义，不读 `window`，不读写存储。
 - **兼容范围的唯一来源**是 `package.json` 的 browserslist：`chrome >= 80, edge >= 80, firefox >= 74, safari >= 13.1, ios_saf >= 12.4`。三道自动检查各管一类（详见 ADR-0005）：新语法由构建降级加 acorn 产物检查拦截；新的 JS 内置 API 由 tsconfig `lib: ["ES2017", "DOM"]` 在类型检查时拦截；新的浏览器 API 由 eslint-plugin-compat 按 browserslist 拦截。功能检测后有意使用的 API（目前只有 `navigator.locks`）登记在 eslint-plugin-compat 的 `settings.polyfills` 白名单里。
 

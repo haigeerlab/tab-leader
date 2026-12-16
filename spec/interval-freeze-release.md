@@ -2,11 +2,9 @@
 
 <!-- spec-guard: review approved 0f0e00359a72 -->
 
-> 范围：`createTabInterval` 的可选冻结让锁能力；依赖 `tab-leader`。本模块不授权推送、发布或移动标签。
+> 状态：**已撤回（0.5.0）**。`releaseOnFreeze` 与实验性 `atomicReservation` 均已于 0.5.0 从主包撤回；本文件与 `tasks/interval-freeze-release/` 仅作为历史记录归档保留。
 
-> 0.4.0 不启用冻结持锁主主动让锁。以下原目标与验收保留为历史基线，本版本按下列版本条款验收。
->
-> 注：实验性 `atomicReservation` 已从主包撤回，下列涉及预约的 0.4.0 条款仅作为历史记录保留。
+> 范围：`createTabInterval` 的可选冻结让锁能力；依赖 `tab-leader`。本模块不授权推送、发布或移动标签。
 
 ## 0.4.0 版本条款
 
