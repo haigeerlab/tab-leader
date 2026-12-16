@@ -1,0 +1,18 @@
+version: 1
+enabled: true
+profile: lite
+forge: github
+template: frontend
+takeover:
+  design: reviewer
+  merge: auto
+  release: human
+t4_policy:
+  mode: anti-mistake
+  allowed_approvers: []
+checks:
+  full: 'pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:terms'
+  quick: 'pnpm lint && pnpm typecheck && pnpm test'
+release:
+  mode: none
+  driver: custom
