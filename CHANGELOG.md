@@ -2,6 +2,24 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。0.x 期间次版本号可能包含破坏性变更，会在对应版本下单独标出，见[发布策略](docs/release.md)。
 
+## [0.5.0] - 2026-12-16
+
+试用版，发布至 npm `next` 标签，不移动 `latest`。
+
+### 破坏性变更（移除）
+
+- 撤回 0.4.0 引入的实验性 `atomicReservation`、`AtomicTabInterval`、`releaseKnownUnsent`、`run(claimToken)` 以及保留选项 `releaseOnFreeze`（含 `AbortController` 等待页撤队与 `TabLeaderLockManager.request` 的 `signal` 参数），回归简洁的 `createTabLeader` + `createTabInterval` 双层公开 API；运行时不再使用 `indexedDB` 或 `AbortController`。严格去重由业务服务端幂等保障；未启用上述实验选项的接入方完全向后兼容。
+
+### 修正
+
+- `createTabLeader` / 状态机：在 `lose()`、`degrade()`、`suspend()`、`relinquish()`、`destroy()` 中先完成代次递增、驱动离开、状态迁移与事件监听清理，再触发 `onFollower`；`later()` 增加 `destroyed` 守卫，非法计时参数回退默认值。
+- `createTabInterval`：对非正或非有限 `interval` 抛出 `RangeError`；异步用户回调后补充代次与 Leader 身份守卫；优先处理时钟回拨并用内存记录兜底 `localStorage` 写失败场景。
+- `locks` / `lease` 驱动：`locks` 离场仅清除属于自身 `tabId` 的 `:alive` 记录；`lease` 消除 `stale` 续期双写、防止降级或销毁后残余定时器泄漏，并响应 `localStorage.clear()`（`storage` 事件 `key === null`）。
+
+### 维护
+
+- 构建与质检加固：`tsdown` 改为 `platform: 'neutral'` 消除 CJS 警告，修正 `package.json` 顶层 `types` 指向，加固产物校验、内部术语脱敏检查、示例服务与多消费端（Vite 5 legacy、Node CJS `.cts`、Nuxt 3.11 SSR）验证脚本，并优化 CI 与 npm OIDC 发布流水线。
+
 ## [0.4.1] - 2026-12-12
 
 试用版，发布至 npm `next` 标签，不移动 `latest`。运行时代码与公开契约相对 0.4.0 无变更。

@@ -33,11 +33,6 @@ export function createTabInterval(options: TabIntervalOptions): TabInterval {
   let settling = false
 
   const core = createCore(options, {
-    // No available capability proves that every present and future peer participates.
-    // Keep freeze handoff disabled until an end-to-end admission protocol is verified.
-    releaseOnFreeze: false,
-    // A frozen waiter must not hold the queue ahead of an active page when the leader closes.
-    suspendWaitingOnFreeze: options.releaseOnFreeze === true,
     onLeader() {
       term++
       if (!core.tookOver) return tick()

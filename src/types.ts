@@ -6,11 +6,7 @@ export type TabLeaderMode = 'locks' | 'lease' | 'solo' | 'none'
 
 /** Minimal Web Locks surface the library relies on. */
 export interface TabLeaderLockManager {
-  request(
-    name: string,
-    options: { steal?: boolean; signal?: AbortSignal },
-    callback: (lock: unknown) => unknown,
-  ): Promise<unknown>
+  request(name: string, options: { steal?: boolean }, callback: (lock: unknown) => unknown): Promise<unknown>
 }
 
 /** Browser globals used by the library. Injected in tests; defaults to the real globals. */
@@ -76,8 +72,6 @@ export interface TabLeader {
 }
 
 export interface TabIntervalOptions extends Omit<TabLeaderOptions, 'onLeader' | 'onFollower'> {
-  /** When `true`, a frozen waiting page cancels its pending Web Lock request and rejoins on resume. */
-  releaseOnFreeze?: boolean
   /** Minimum time between two runs across all tabs and reloads, in ms. */
   interval: number
   /** The work. Return value is ignored; sync throws and rejections are swallowed and not retried. */

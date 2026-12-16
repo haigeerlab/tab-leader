@@ -16,52 +16,34 @@ function asAlive(value: unknown): Alive | null {
 export function createLocksDriver(core: Core): Driver {
   const aliveKey = core.name + ':alive'
   let release: (() => void) | null = null
-  let pending: AbortController | null = null
   /** Time of this tab's last alive write in the current term; null before the first write. */
   let lastWrite: number | null = null
 
-  function request(steal: boolean, trySignal = true, startWatch = true): void {
+  function request(steal: boolean): void {
     const myGen = core.gen
     let granted = false
-    let controller: AbortController | null = null
-    if (!steal && trySignal && core.cancelPendingLock && typeof AbortController !== 'undefined') {
-      try {
-        controller = new AbortController()
-      } catch {
-        controller = null
-      }
-    }
-    if (controller) pending = controller
     const fail = (): void => {
-      if (pending === controller) pending = null
       if (myGen !== core.gen) return
-      if (!granted && controller) {
-        request(false, false, false)
-      } else if (!granted) core.degrade()
+      if (!granted) core.degrade()
       else core.lose()
     }
     try {
       core
-        .locks!.request(
-          core.name,
-          steal ? { steal: true } : controller ? { signal: controller.signal } : {},
-          () => {
-            if (pending === controller) pending = null
-            granted = true
-            if (myGen !== core.gen || core.state !== 'waiting') return undefined
-            return new Promise<void>((resolve) => {
-              release = resolve
-              lastWrite = null
-              core.becomeLeader(steal)
-              if (core.state === 'leader' && myGen === core.gen) beat()
-            })
-          },
-        )
+        .locks!.request(core.name, steal ? { steal: true } : {}, () => {
+          granted = true
+          if (myGen !== core.gen || core.state !== 'waiting') return undefined
+          return new Promise<void>((resolve) => {
+            release = resolve
+            lastWrite = null
+            core.becomeLeader(steal)
+            if (core.state === 'leader' && myGen === core.gen) beat()
+          })
+        })
         .then(() => {}, fail)
     } catch {
       fail()
     }
-    if (!steal && startWatch && myGen === core.gen) watch()
+    if (!steal && myGen === core.gen) watch()
   }
 
   /** Leader: write the alive record (R5), first checking it was not taken over. */
@@ -110,10 +92,6 @@ export function createLocksDriver(core: Core): Driver {
   function steal(): void {
     // A new generation invalidates the queued normal request; when it is granted it returns at once.
     core.newGeneration()
-    if (pending) {
-      pending.abort()
-      pending = null
-    }
     request(true)
   }
 
@@ -129,10 +107,6 @@ export function createLocksDriver(core: Core): Driver {
   return {
     join: () => request(false),
     leave() {
-      if (pending) {
-        pending.abort()
-        pending = null
-      }
       clearOwnAlive()
       if (release) {
         release()
