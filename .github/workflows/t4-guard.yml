@@ -4,16 +4,14 @@ name: t4-guard
 on:
   pull_request:
     types:
-      [
-        opened,
-        synchronize,
-        reopened,
-        edited,
-        ready_for_review,
-        converted_to_draft,
-        auto_merge_enabled,
-        auto_merge_disabled,
-      ]
+      - opened
+      - synchronize
+      - reopened
+      - edited
+      - ready_for_review
+      - converted_to_draft
+      - auto_merge_enabled
+      - auto_merge_disabled
   pull_request_review:
     types: [submitted, edited, dismissed]
   # Only reads PR metadata/comments via trusted base_sha + pinned hub; never checks out or executes PR head code.
